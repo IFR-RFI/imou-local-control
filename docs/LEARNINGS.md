@@ -176,6 +176,13 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
 
 - **The Imou app re-initializes the camera** it binds to and enables the cloud: for local use, don't bind it.
 - Set `VSP_PaaS.Enable` (cloud) and `T2UServer.Enable` (P2P) to `false`; also block their outbound traffic at the firewall.
+- **Turning the cloud off does not silence them.** With both switches off, the cameras still look up
+  `devaccess.easy4ipcloud.com` every 30 minutes and connect to it (`47.x.x.x`, TCP 10080/48800), and some
+  connect to **hard-coded IPs** without any DNS lookup (TCP 15301, UDP 8802, TCP 80). The factory NTP server is
+  `time.windows.com` (every 10 min until NTP is pointed at a local server). Only a firewall rule stops all of it:
+  see [`BLOCKING.md`](BLOCKING.md).
+- A camera with cable and WiFi both connected uses both interfaces, each with its own MAC; one of ours leaked
+  through the wired one because only the WiFi IP was blocked.
 
 ## 11. Firmware
 

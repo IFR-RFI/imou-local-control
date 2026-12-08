@@ -22,7 +22,10 @@ the cloud and without internet.
    microSD recordings).
 3. **[`docs/API.md`](docs/API.md)** — reference of services, methods and configuration sections
    (`NTP`, `Locales`, `MotionDetect`, `VideoWidget`, `Encode`, `PtzPreset`…), with their values and meaning.
-4. **[`docs/FIRMWARE.md`](docs/FIRMWARE.md)** — can a firmware with a web interface be installed? (short answer:
+4. **[`docs/BLOCKING.md`](docs/BLOCKING.md)** — keeping the cameras off the internet: what they try to reach even
+   with the cloud off, and how to stop it with DNS (AdGuard Home) and the firewall (OPNsense, nftables). Also
+   published as a standalone guide: [imou-cloud-block](https://github.com/IFR-RFI/imou-cloud-block).
+5. **[`docs/FIRMWARE.md`](docs/FIRMWARE.md)** — can a firmware with a web interface be installed? (short answer:
    no, it is signed).
 
 ## Configuring by hand
