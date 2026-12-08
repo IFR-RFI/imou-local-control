@@ -27,6 +27,12 @@ Conclusions:
 - The reliable barrier is the **firewall**. DNS blocking is a useful second layer and a good **sensor**: the DNS
   query log tells you what the cameras are trying to do.
 
+> **Set up a local NTP server before blocking the internet.** Without any reachable time server the cameras
+> get stuck in a **reboot loop**. They have no battery-backed clock, so they boot in the year 2000 and need NTP.
+> Run an NTP server on the router (OPNsense: Services → Network Time → General, listening on the LAN
+> interface) and point the cameras at it (`imou config set NTP Enable=true Address=ROUTER_IP`). The firewall
+> rule below already allows it, because the router is a private address.
+
 ## The three layers
 
 1. **Camera**: turn off everything that talks outside (fewer attempts, less noise).
