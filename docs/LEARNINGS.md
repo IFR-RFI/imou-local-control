@@ -123,6 +123,11 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
 
 - `eventManager.attach {"codes":["All"]}` → `VideoMotion` and `SmartMotionHuman` notifications with
   `Action: Start/Stop`. Person detection arrives ~10 s after the motion event.
+- **Person detection runs on the camera itself** (`SmartMotionDetect`, "SMD"): pixel motion (`MotionDetect`)
+  first, then an on-device classifier decides whether it is a person or a vehicle. `SmartMotionHuman` events
+  keep arriving with the internet fully blocked, so no cloud is involved. Actions linked to `SmartMotionDetect`
+  (e.g. the spotlight via `LightingLink`) fire only for people, not for any motion. Night reliability (IR, black
+  and white image) not yet verified.
 - Zones: **22 × 18** grid, 4 zones; each row is a 22-bit mask. Bit order follows the Dahua
   convention (bit 0 = left), **not yet verified** with real motion.
 - `devVideoDetect.attachMotionData` is accepted, but without motion it sends nothing (still to be studied).
