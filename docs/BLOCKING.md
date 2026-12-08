@@ -142,14 +142,17 @@ the block rule (NAT happens before filtering).
    | Description | e.g. "Redirect all NTP to the router" |
 
 3. Test it from any PC: an NTP query to an address with no NTP server at all is answered by the router
-   (e.g. `sntp 203.0.113.5` or `ntpdate -q 203.0.113.5`). On ours it answered with stratum 12 and reference
-   `127.0.0.1`, that is, the router's own clock. A `RATE` (kiss-of-death) answer just means you queried too fast.
+   (e.g. `sntp 203.0.113.5` or `ntpdate -q 203.0.113.5`). It should answer with a low stratum (2–4) and a real
+   upstream server as reference. A `RATE` (kiss-of-death) answer just means you queried too fast.
 
 Notes:
-- **Make sure the router's own clock is right.** If ntpd cannot sync upstream (Services → Network Time → Status
-  shows the pool as "Unreach"), it falls back to its local clock (stratum 12 above) and every device on the LAN
-  gets that time. Fix the upstream sync and consider **orphan mode** (e.g. stratum 10) so it keeps serving a
-  consistent time when the internet is down.
+- **Make sure the router itself is synchronized.** On ours, Services → Network Time → Status showed the pool as
+  "Unreach" and clients got stratum 12 with reference `127.0.0.1`: that is ntpd in **orphan mode** (12 is its
+  default) serving its own clock to the whole LAN. The cause was **the router's own DNS** (System → Settings →
+  General) pointing to a server that no longer existed, so ntpd could not resolve `*.opnsense.pool.ntp.org` and
+  sent nothing (a packet capture on WAN, port 123, showed zero packets). After fixing the DNS it synced to
+  stratum 2 servers within minutes. Set **orphan mode** explicitly (e.g. 10) so it keeps serving a consistent
+  time if the internet goes down.
 - The rule above is **IPv4 only**; NTP over IPv6 is not redirected (add an IPv6 equivalent if your LAN uses it).
 - Because of this rule, do **not** block `time.windows.com` in DNS for the cameras: they must be able to resolve
   it to send the request that the router then answers.
