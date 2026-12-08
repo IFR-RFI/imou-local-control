@@ -27,11 +27,12 @@ Conclusions:
 - The reliable barrier is the **firewall**. DNS blocking is a useful second layer and a good **sensor**: the DNS
   query log tells you what the cameras are trying to do.
 
-> **Set up a local NTP server before blocking the internet.** Without any reachable time server the cameras
-> get stuck in a **reboot loop**. They have no battery-backed clock, so they boot in the year 2000 and need NTP.
-> Run an NTP server on the router (OPNsense: Services → Network Time → General, listening on the LAN
-> interface) and point the cameras at it (`imou config set NTP Enable=true Address=ROUTER_IP`). The firewall
-> rule below already allows it, because the router is a private address.
+> **Give the cameras a local time source before blocking the internet.** On our network, with the internet
+> cut and no reachable time server, the cameras kept **rebooting in a loop**. They have no battery-backed clock
+> (they boot in the year 2000) and their factory NTP server is `time.windows.com`. The fix that solved it:
+> the router answers **every** NTP request on the LAN, see [Redirect all NTP to the router](#redirect-all-ntp-to-the-router).
+> Pointing the cameras at the router (`imou config set NTP Enable=true Address=ROUTER_IP`) is good too, but the
+> redirect also covers a freshly reset camera that still asks `time.windows.com`.
 
 ## The three layers
 
@@ -118,6 +119,43 @@ NTP, RTSP to your NVR, ONVIF, DNS to your local server and configuration from yo
 5. Optional: a **pass rule without log** for `239.255.255.251:37810/udp` above the block rule, so the
    discovery multicast does not flood the log.
 
+#### Redirect all NTP to the router
+
+A port forward makes the router answer **every** NTP request from the LAN, whatever server it was addressed to.
+Cameras on factory settings (`time.windows.com`) get the time without any change, and the request never reaches
+the block rule (NAT happens before filtering).
+
+1. **Services → Network Time → General**: the built-in ntpd, serving the LAN (leave "Client mode" off and do not
+   add `noserve` to the restrictions).
+2. **Firewall → NAT → Port Forward**, add:
+
+   | Field | Value |
+   |---|---|
+   | Interface | LAN |
+   | TCP/IP version / Protocol | IPv4 / UDP |
+   | Source | any |
+   | Destination | any (not inverted) |
+   | Destination port range | NTP (123) – NTP (123) |
+   | Redirect target IP | the router's LAN address |
+   | Redirect target port | NTP (123) |
+   | Filter rule association | add associated filter rule |
+   | Description | e.g. "Redirect all NTP to the router" |
+
+3. Test it from any PC: an NTP query to an address with no NTP server at all is answered by the router
+   (e.g. `sntp 203.0.113.5` or `ntpdate -q 203.0.113.5`). On ours it answered with stratum 12 and reference
+   `127.0.0.1`, that is, the router's own clock. A `RATE` (kiss-of-death) answer just means you queried too fast.
+
+Notes:
+- **Make sure the router's own clock is right.** If ntpd cannot sync upstream (Services → Network Time → Status
+  shows the pool as "Unreach"), it falls back to its local clock (stratum 12 above) and every device on the LAN
+  gets that time. Fix the upstream sync and consider **orphan mode** (e.g. stratum 10) so it keeps serving a
+  consistent time when the internet is down.
+- The rule above is **IPv4 only**; NTP over IPv6 is not redirected (add an IPv6 equivalent if your LAN uses it).
+- Because of this rule, do **not** block `time.windows.com` in DNS for the cameras: they must be able to resolve
+  it to send the request that the router then answers.
+- nftables equivalent (not tested): `table ip ntpredir { chain prerouting { type nat hook prerouting priority
+  dstnat; iifname "lan0" udp dport 123 redirect to :123 } }`
+
 #### Linux router with nftables
 
 Same idea, by source IP (example not tested on a real router; adapt it to your ruleset):
@@ -138,14 +176,15 @@ with no internet access. Both work, but you lose the log of what they try to do.
 
 ## Checking that it works
 
-1. **Firewall log** (OPNsense: Firewall → Log Files → Live View, filter `src` contains the camera IP):
+1. **NTP**: no camera should appear blocked on port 123 (the redirect answers it), and the cameras show the
+   right time (`imou health`).
+2. **Firewall log** (OPNsense: Firewall → Log Files → Live View, filter `src` contains the camera IP):
    blocked lines towards public IPs are expected: `47.x.x.x:10080/48800`, TCP 15301, UDP 8802, TCP 80…
    Any **pass** line towards a public IP means a leak.
-2. **States**: Firewall → Diagnostics → States, filter by camera IP. There should be no state with a public
+3. **States**: Firewall → Diagnostics → States, filter by camera IP. There should be no state with a public
    destination.
-3. **DNS query log**: cloud lookups appear as blocked about every 30 minutes; `time.windows.com` should be
+4. **DNS query log**: cloud lookups appear as blocked about every 30 minutes; `time.windows.com` should be
    gone once NTP is local.
-4. From the camera side: `imou health` should still say OK (time from the local NTP).
 
 ## Pitfalls we ran into
 

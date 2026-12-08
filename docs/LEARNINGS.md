@@ -81,8 +81,9 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
 - **They have no battery-backed clock**: after a reboot or power cut they start at **1-1-2000**.
 - From the factory they use `time.windows.com`; with internet blocked they **never sync**. Solution: NTP against a
   local server (the router usually works). With that, the time is corrected in under a minute after boot.
-- **With internet blocked and no reachable NTP server, they fall into a reboot loop.** A local NTP server
-  (e.g. on the router) is not optional once the internet is cut. See [`BLOCKING.md`](BLOCKING.md).
+- **With internet blocked and no reachable NTP server, ours kept rebooting in a loop.** A local time source is
+  not optional once the internet is cut; the most robust option is a router that answers every NTP request on
+  the LAN (port-forward redirect). See [`BLOCKING.md`](BLOCKING.md).
 - `global.setCurrentTime` expects the camera's **local** time, not UTC.
 - From the factory they come set to **GMT+8** (`TimeZone 13`).
 - Daylight saving time (`Locales`): `Week -1` = last week, `Day 0` = Sunday. EU: March 2:00 → October 3:00.
