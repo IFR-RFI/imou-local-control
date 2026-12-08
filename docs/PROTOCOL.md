@@ -1,143 +1,143 @@
-# Protocolos de las cámaras Imou (Dahua) — lo aprendido
+# Imou (Dahua) camera protocols — what we learned
 
-Investigado en una **Imou IPC-F42-D** (`Vendor: LC`, SoC Fullhan FH8852, firmware `2.800.0000000.18.R`,
-2024-05-24) y comprobado también en otra IPC-F42-D (17.R) y una IPC-F42 (SigmaStar SSC327DE, 16.R):
-mismo login DVRIP, misma configuración, mismo RTSP y misma foto ONVIF.
-Todo verificado contra cámaras reales salvo donde se indica.
+Researched on an **Imou IPC-F42-D** (`Vendor: LC`, Fullhan FH8852 SoC, firmware `2.800.0000000.18.R`,
+2024-05-24) and also checked on another IPC-F42-D (17.R) and an IPC-F42 (SigmaStar SSC327DE, 16.R):
+same DVRIP login, same configuration, same RTSP and same ONVIF snapshot.
+Everything verified against real cameras except where noted.
 
-| Puerto | Protocolo | Para qué | Estado en este firmware |
+| Port | Protocol | Purpose | Status on this firmware |
 |---|---|---|---|
-| UDP 37810 (multicast 239.255.255.251) | DHIP | descubrimiento, inicialización | ✅ |
-| TCP 37777 | DVRIP | login + JSON-RPC (toda la configuración) | ✅ |
-| TCP 554 | RTSP | vídeo directo, reproducción, archivos SD | ✅ |
-| TCP 80 | HTTP | web / CGI | ❌ acepta la conexión pero nunca responde |
-| UDP 5050 | DVRIP binario (descubrimiento antiguo) | — | la cámara emite anuncios |
+| UDP 37810 (multicast 239.255.255.251) | DHIP | discovery, initialization | ✅ |
+| TCP 37777 | DVRIP | login + JSON-RPC (all configuration) | ✅ |
+| TCP 554 | RTSP | live video, playback, SD files | ✅ |
+| TCP 80 | HTTP | web / CGI | ❌ accepts the connection but never responds |
+| UDP 5050 | binary DVRIP (legacy discovery) | — | the camera sends announcements |
 
 ---
 
-## 1. DHIP (UDP 37810) — sin login
+## 1. DHIP (UDP 37810) — no login
 
-### Formato de paquete
+### Packet format
 ```
 20 00 00 00 'D' 'H' 'I' 'P'   00×8   LEN(u32 LE) 00000000   LEN(u32 LE) 00000000   JSON + 00
 ```
-- 32 bytes de cabecera. `LEN` incluye el **byte nulo final**: la cámara real termina el JSON en `\0`.
-  ConfigTool **ignora** respuestas sin ese `\0` (nos pasó con la cámara falsa).
-- Las peticiones a una cámara concreta llevan `"mac"` en el nivel superior del JSON; solo responde esa.
-- `"uni": 1` en `params` → la cámara responde **unicast** al emisor (si no, multicast).
-- La cámara **ignora en silencio** peticiones mal formadas o métodos desconocidos (no hay error), y deja
-  de responder un rato ante ráfagas → espaciar peticiones ~1 s.
+- 32-byte header. `LEN` includes the **trailing null byte**: the real camera terminates the JSON with `\0`.
+  ConfigTool **ignores** responses without that `\0` (this bit us with the fake camera).
+- Requests addressed to a specific camera carry `"mac"` at the top level of the JSON; only that camera responds.
+- `"uni": 1` in `params` → the camera responds **unicast** to the sender (otherwise multicast).
+- The camera **silently ignores** malformed requests or unknown methods (no error), and stops
+  responding for a while when hit with bursts → space requests ~1 s apart.
 
-### Descubrimiento
+### Discovery
 ```json
 {"method":"DHDiscover.search","params":{"mac":"","uni":1}}
 ```
-Respuesta `client.notifyDevInfo` con `deviceInfo`: `DeviceType`, `SerialNo`, `IPv4Address{IPAddress,SubnetMask,DefaultGateway,DhcpEnable}`,
+Response `client.notifyDevInfo` with `deviceInfo`: `DeviceType`, `SerialNo`, `IPv4Address{IPAddress,SubnetMask,DefaultGateway,DhcpEnable}`,
 `Version`, `Vendor`, `Init`, `Port` (37777), `HttpPort`…
 
-`Init` es un campo de bits; **los 2 bits bajos**: `1` = sin inicializar, `2` = inicializada, `0` = no soporta.
-(Vistos: 1157 → sin inicializar; 1158/1162 → inicializada.)
+`Init` is a bit field; **the 2 low bits**: `1` = uninitialized, `2` = initialized, `0` = not supported.
+(Observed: 1157 → uninitialized; 1158/1162 → initialized.)
 
-Con cable **y** WiFi activos la cámara tiene dos IPs y a veces solo responde una de ellas → identificar por
-número de serie, no por MAC/IP.
+With both wired **and** WiFi active, the camera has two IPs and sometimes only one of them responds → identify by
+serial number, not by MAC/IP.
 
-**192.168.1.108 es la IP de fábrica (fallback) de Dahua** y la conservan varias cámaras a la vez → nunca
-identificar una cámara por esa IP.
+**192.168.1.108 is Dahua's factory (fallback) IP** and several cameras may hold it at the same time → never
+identify a camera by that IP.
 
-### Inicialización (poner contraseña de admin)
+### Initialization (setting the admin password)
 1. `{"mac":M,"method":"Security.getEncryptInfo","params":{"uni":1}}`
    → `client.notifyEncryptInfo {"asymmetric":"RSA","pub":"N:<hex>,E:010001","cipher":["AES"]}` (RSA-2048)
 2. `{"id":1,"mac":M,"method":"DevInit.account","params":{"cipher":"AES-128","content":C,"salt":S,"uni":1}}`
-   - clave AES: **16 bytes aleatorios** (binarios)
-   - `salt` = RSA-PKCS#1 v1.5(clave AES), en **hexadecimal** (512 caracteres)
-   - `content` = base64(AES-128-**ECB**(texto, relleno con ceros)), donde el texto es exactamente:
+   - AES key: **16 random bytes** (binary)
+   - `salt` = RSA-PKCS#1 v1.5(AES key), in **hexadecimal** (512 characters)
+   - `content` = base64(AES-128-**ECB**(plaintext, zero-padded)), where the plaintext is exactly:
      ```
-     { "Mail" : "correo@ejemplo", "name" : "admin", "pwd" : "Contraseña" }\n
+     { "Mail" : "user@example.com", "name" : "admin", "pwd" : "Password" }\n
      ```
    → `client.notifyDevInit {"result": true}`
-3. ConfigTool envía después `DevInit.access` (mismo cifrado). **No es necesario** para poner la contraseña.
+3. ConfigTool then sends `DevInit.access` (same encryption). It is **not required** to set the password.
 
-Reglas de contraseña (de `userManager.getCaps`): 8–32 caracteres, al menos 2 tipos de
-{números, minúsculas, mayúsculas}; ConfigTool además rechaza `' " ; : &`.
+Password rules (from `userManager.getCaps`): 8–32 characters, at least 2 types out of
+{digits, lowercase, uppercase}; ConfigTool additionally rejects `' " ; : &`.
 
-**Cómo se averiguó:** `tools/fake_cam.py` hace que un PC se anuncie como cámara sin inicializar con una
-clave RSA propia; ConfigTool cifra con esa clave y el contenido se puede descifrar.
+**How it was figured out:** `tools/fake_cam.py` makes a PC announce itself as an uninitialized camera with its own
+RSA key; ConfigTool encrypts with that key and the content can be decrypted.
 
-#### ConfigTool y las máscaras /22
-ConfigTool (Windows) dice "otro segmento de red" y **no envía nada** si la red no es /24, aunque PC y
-cámara estén en la misma subred /22. Solución si se usa ConfigTool: poner temporalmente la interfaz del PC
-con máscara 255.255.255.0. `imou init` no tiene este problema (va por multicast y MAC).
+#### ConfigTool and /22 masks
+ConfigTool (Windows) reports "otro segmento de red" ("different network segment") and **sends nothing** if the network is not /24, even when the PC and
+camera are on the same /22 subnet. Workaround if using ConfigTool: temporarily set the PC's interface
+to netmask 255.255.255.0. `imou init` does not have this problem (it goes over multicast and MAC).
 
 ---
 
-## 2. DVRIP (TCP 37777) — login y JSON-RPC
+## 2. DVRIP (TCP 37777) — login and JSON-RPC
 
 ### Login
-1. Enviar 32 bytes: `a0 01 00 00` + 20×`00` + `05 02 01 01 00 00 a1 aa`
-   → cabecera `b0 00 …` + texto `Realm:Login to <hex>\r\nRandom:<n>\r\n\r\n`
-2. Enviar `a0 05 00 00` + LEN(u32 LE) + 16×`00` + `05 02 00 08 00 00 a1 aa` + HASH, con
+1. Send 32 bytes: `a0 01 00 00` + 20×`00` + `05 02 01 01 00 00 a1 aa`
+   → header `b0 00 …` + text `Realm:Login to <hex>\r\nRandom:<n>\r\n\r\n`
+2. Send `a0 05 00 00` + LEN(u32 LE) + 16×`00` + `05 02 00 08 00 00 a1 aa` + HASH, with
    ```
    gen2 = MD5u(user:realm:pwd)
    HASH = user + "&&" + MD5u(user:random:gen2) + MD5u(user:random:gen1(pwd))
    ```
-   `MD5u` = MD5 en hexadecimal mayúsculas; `gen1` = MD5 comprimido a 8 caracteres (ver `dvrip.gen1_hash`).
-3. Respuesta: cabecera de 32 bytes. Bytes 8–9 = código (`00 08` OK, `01 00` contraseña mala — bytes
-   28–29 = intentos restantes —, `01 04` bloqueada, `01 11` sin inicializar…). Bytes 16–19 = SessionID.
+   `MD5u` = MD5 in uppercase hexadecimal; `gen1` = MD5 compressed to 8 characters (see `dvrip.gen1_hash`).
+3. Response: 32-byte header. Bytes 8–9 = code (`00 08` OK, `01 00` wrong password — bytes
+   28–29 = remaining attempts —, `01 04` locked, `01 11` uninitialized…). Bytes 16–19 = SessionID.
 
-Bloqueo: `General.LockLoginTimes` = 5 intentos, `LoginFailLockTime` = 300 s.
+Lockout: `General.LockLoginTimes` = 5 attempts, `LoginFailLockTime` = 300 s.
 
-### Llamadas JSON-RPC
+### JSON-RPC calls
 ```
 f6 00 00 00  LEN  ID  00000000  LEN  00000000  SESSION  00000000   + JSON
 ```
-(todos u32 little-endian). JSON: `{"method","params","id","session"[,"object"]}`.
+(all u32 little-endian). JSON: `{"method","params","id","session"[,"object"]}`.
 
-- **Servicios con instancia**: primero `<servicio>.factory.instance` / `.factory.create` → `result` es un
-  entero (id de objeto), y las llamadas siguientes llevan `"object": id`.
-- `<servicio>.listMethod` devuelve los métodos de cada servicio (introspección por servicio; el
-  `system.listService` global no existe en este firmware).
+- **Instance-based services**: first `<service>.factory.instance` / `.factory.create` → `result` is an
+  integer (object id), and subsequent calls carry `"object": id`.
+- `<service>.listMethod` returns each service's methods (per-service introspection; the global
+  `system.listService` does not exist on this firmware).
 - Keepalive: `global.keepAlive {"timeout":60,"active":true}`.
-- Notificaciones (eventos) llegan como mensajes sin `id` por el mismo socket.
+- Notifications (events) arrive as messages without `id` on the same socket.
 
-### Configuración
+### Configuration
 `configManager.getConfig {"name": N}` → `params.table`;
 `configManager.setConfig {"name": N, "table": T, "options": []}`.
-Lista de secciones que existen en esta cámara: `imou config list` (52). Ver `docs/API.md`.
+List of sections present on this camera: `imou config list` (52). See `docs/API.md`.
 
 ---
 
 ## 3. RTSP (TCP 554)
 
-Autenticación digest (realm = el mismo `Login to <hex>` del login DVRIP).
+Digest authentication (realm = the same `Login to <hex>` as in the DVRIP login).
 
-| Uso | URL |
+| Use | URL |
 |---|---|
-| Directo, flujo principal (2560×1440 H.265) | `rtsp://IP:554/cam/realmonitor?channel=1&subtype=0` |
-| Directo, flujo secundario | `…&subtype=1` |
-| Reproducción por intervalo | `rtsp://IP:554/cam/playback?channel=1&subtype=0&starttime=AAAA_MM_DD_HH_MM_SS&endtime=…` — **sin `subtype=0` da 404** |
-| Archivo de la microSD | `rtsp://IP:554/mnt/sd/AAAA-MM-DD/001/dav/HH/HH.MM.SS-HH.MM.SS[M][0@0][0].dav` (ruta de `mediaFileFind`) |
+| Live, main stream (2560×1440 H.265) | `rtsp://IP:554/cam/realmonitor?channel=1&subtype=0` |
+| Live, sub stream | `…&subtype=1` |
+| Playback by time range | `rtsp://IP:554/cam/playback?channel=1&subtype=0&starttime=AAAA_MM_DD_HH_MM_SS&endtime=…` — **without `subtype=0` it returns 404** |
+| microSD file | `rtsp://IP:554/mnt/sd/AAAA-MM-DD/001/dav/HH/HH.MM.SS-HH.MM.SS[M][0@0][0].dav` (path from `mediaFileFind`) |
 
-Las horas de reproducción son las de la cámara (su zona horaria configurada).
+Playback times are the camera's (in its configured time zone).
 
-### Grabar sin ffmpeg (`imoulocal/rtsprec.py`)
-- SDP: principal **H.265** (pt 98, `sprop-vps/sps/pps`), secundario **H.264** (pt 96, `packetization-mode=1`),
-  audio **AAC-LC 16 kHz mono** (`MPEG4-GENERIC`, `AAC-hbr`, `config=1408`). Fotograma clave cada 2 s.
-- Transporte `RTP/AVP/TCP;interleaved`, digest con el mismo nonce para todas las peticiones.
-- `RTP-Info` da `rtptime=0` en ambas pistas: la cámara empieza las marcas RTP en 0 → audio y vídeo sincronizados.
-- Se depaquetiza (RFC 6184 / 7798 / 3640) y se multiplexa a MPEG-TS (H.265 0x24, H.264 0x1B, AAC ADTS 0x0F).
-- Archivos de la SD: llegan **a velocidad real**. `Scale` se ignora y con `Speed` la cámara no envía nada.
-  Al acabar el archivo deja de enviar **sin cerrar** la conexión → fin por tiempo de espera.
-- Las grabaciones usan la **hora local de la cámara**: los intervalos de búsqueda deben calcularse en su zona,
-  no en la del PC.
+### Recording without ffmpeg (`imoulocal/rtsprec.py`)
+- SDP: main **H.265** (pt 98, `sprop-vps/sps/pps`), sub **H.264** (pt 96, `packetization-mode=1`),
+  audio **AAC-LC 16 kHz mono** (`MPEG4-GENERIC`, `AAC-hbr`, `config=1408`). Keyframe every 2 s.
+- Transport `RTP/AVP/TCP;interleaved`, digest with the same nonce for all requests.
+- `RTP-Info` gives `rtptime=0` on both tracks: the camera starts RTP timestamps at 0 → audio and video in sync.
+- Depacketized (RFC 6184 / 7798 / 3640) and muxed into MPEG-TS (H.265 0x24, H.264 0x1B, AAC ADTS 0x0F).
+- SD files: they arrive **in real time**. `Scale` is ignored and with `Speed` the camera sends nothing.
+  When the file ends it stops sending **without closing** the connection → end detected by timeout.
+- Recordings use the **camera's local time**: search ranges must be computed in its time zone,
+  not the PC's.
 
 ---
 
-## 4. Lo que NO funciona (o no se ha conseguido) en este firmware
+## 4. What does NOT work (or hasn't been achieved) on this firmware
 
-- HTTP/CGI (puerto 80): no responde salvo ONVIF y `/onvifsnapshot/...`. `SupportCGICfg: false`.
-- La foto ONVIF usa digest con `qop=auth`; el manejador digest de `urllib` provoca `400 Bad Request` en
-  los firmwares 16.R/17.R → `onvif.http_get_digest` lo hace a mano.
-- `fileManager`/`FileManager.downloadFile|downloadPiece`: existen pero devuelven `internal error` con
-  todos los parámetros probados → descargar grabaciones por RTSP.
-- `log.startFind`: `internal error` con las condiciones probadas.
-- `snapManager.snapshot` devuelve `true` pero no la ruta → capturas por RTSP.
+- HTTP/CGI (port 80): no response except ONVIF and `/onvifsnapshot/...`. `SupportCGICfg: false`.
+- The ONVIF snapshot uses digest with `qop=auth`; `urllib`'s digest handler triggers `400 Bad Request` on
+  the 16.R/17.R firmwares → `onvif.http_get_digest` does it by hand.
+- `fileManager`/`FileManager.downloadFile|downloadPiece`: exist but return `internal error` with
+  every parameter set tried → download recordings via RTSP.
+- `log.startFind`: `internal error` with the conditions tried.
+- `snapManager.snapshot` returns `true` but not the path → snapshots via RTSP.

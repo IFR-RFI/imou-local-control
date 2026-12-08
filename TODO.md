@@ -1,31 +1,31 @@
-# Pendiente
+# To do
 
-## Por investigar
-- [ ] Nombres válidos de `LightingScheme.LightingMode` (solo se conoce `InfraredMode`) para controlar la luz blanca.
-- [ ] Disparar la sirena manualmente (solo se ve `SirenFileManager` en la definición de producto).
-- [ ] Verificar el orden de bits de las zonas de movimiento (`/zones` en la web).
-- [ ] Qué envía `devVideoDetect.attachMotionData` cuando hay movimiento (mapa de movimiento en vivo).
-- [ ] `FileManager.downloadFile` y `log.startFind` (devuelven `internal error`).
-- [ ] Confirmar el cambio automático al horario de verano (último domingo de marzo).
+## To investigate
+- [ ] Valid names for `LightingScheme.LightingMode` (only `InfraredMode` is known) to control the white light.
+- [ ] Triggering the siren manually (only `SirenFileManager` shows up in the product definition).
+- [ ] Verify the bit order of the motion zones (`/zones` in the web UI).
+- [ ] What `devVideoDetect.attachMotionData` sends when there is motion (live motion map).
+- [ ] `FileManager.downloadFile` and `log.startFind` (they return `internal error`).
+- [ ] Confirm the automatic switch to daylight saving time (last Sunday of March).
 
-## Por probar
-- [ ] Subida FTP: **el firmware rechaza `setConfig NAS`** (incluso con sus propios valores, `result:false` sin error).
-      Probar `RecordStoragePoint` + otra vía (¿`netApp`/`storage` con otro método?) o asumir que no se puede.
-- [ ] Correo: con `Email` + `MailEnable` activos y detecciones reales (VideoMotion y SmartMotionHuman), la cámara
-      **no conectó nunca** al SMTP local; `netApp.sendTestMail` → false. Parece desactivado en el firmware Imou.
-- [ ] Que lleguen de verdad los eventos AudioAnomaly/AudioMutation y los avisos de SD/red (nombres Dahua).
-- [ ] Semántica de `RecordMode.Mode` y `AutoMaintain.AutoRebootDay` (según la API Dahua, sin verificar).
-- [ ] **PTZ** en una cámara motorizada: `imou ptz info` (¿vía Dahua u ONVIF?), `move`, `presets`, `goto`, `save`.
-      Verificar códigos Dahua y si `ptz.factory.instance` necesita `{"channel":0}`.
-- [ ] Reproducir en VLC los `.ts` de `record`/`download` (validados estructuralmente).
-- [ ] `watch` guardando la foto en una detección real.
-- [ ] `snapshot --full` (necesita PyAV/ffmpeg para decodificar H.265).
-- [x] go2rtc 1.10 con el `go2rtc.yaml` generado: las tres cámaras dan imagen.
-- [ ] Luz y sirena al detectar en la cámara con foco (formulario "Luz y sirena").
+## To test
+- [ ] FTP upload: **the firmware rejects `setConfig NAS`** (even with its own values, `result:false` with no error).
+      Try `RecordStoragePoint` + another route (`netApp`/`storage` with another method?) or assume it can't be done.
+- [ ] Email: with `Email` + `MailEnable` enabled and real detections (VideoMotion and SmartMotionHuman), the camera
+      **never connected** to the local SMTP server; `netApp.sendTestMail` → false. It seems disabled in the Imou firmware.
+- [ ] That AudioAnomaly/AudioMutation events and SD/network alerts (Dahua names) actually arrive.
+- [ ] Semantics of `RecordMode.Mode` and `AutoMaintain.AutoRebootDay` (per the Dahua API, unverified).
+- [ ] **PTZ** on a motorized camera: `imou ptz info` (via Dahua or ONVIF?), `move`, `presets`, `goto`, `save`.
+      Verify Dahua codes and whether `ptz.factory.instance` needs `{"channel":0}`.
+- [ ] Play the `.ts` files from `record`/`download` in VLC (structurally validated).
+- [ ] `watch` saving the snapshot on a real detection.
+- [ ] `snapshot --full` (needs PyAV/ffmpeg to decode H.265).
+- [x] go2rtc 1.10 with the generated `go2rtc.yaml`: all three cameras show video.
+- [ ] Light and siren on detection on the camera with a spotlight (Light and siren form, "Luz y sirena").
 
 ## Ideas
 
-- [ ] `imou passwd` para cambiar la contraseña.
-- [x] `imou schedule` prepara systemd/cron. Pendiente: que el usuario lo active y elija cómo avisar.
-- [ ] Mapa de movimiento en vivo en la web.
-- [ ] Integración con Home Assistant.
+- [ ] `imou passwd` to change the password.
+- [x] `imou schedule` prepares systemd/cron. Pending: the user enabling it and choosing how to be notified.
+- [ ] Live motion map in the web UI.
+- [ ] Home Assistant integration.

@@ -1,54 +1,54 @@
-# ¿Se puede cambiar el firmware por uno con interfaz web?
+# Can the firmware be replaced with one that has a web interface?
 
-Resumen: **no es recomendable, y probablemente no sea posible por software.** La alternativa práctica
-es la interfaz web local de este repositorio (`imou web`) más ONVIF/RTSP para cualquier NVR.
+Summary: **not recommended, and probably not possible via software.** The practical alternative
+is this repository's local web interface (`imou web`) plus ONVIF/RTSP for any NVR.
 
-Investigación de diciembre de 2026. Fuentes al final.
+Research from December 2026. Sources at the end.
 
-## Lo que dice la propia cámara (verificado)
+## What the camera itself reports (verified)
 
-| Dato | Valor | Implicación |
+| Item | Value | Implication |
 |---|---|---|
-| SoC | Fullhan **FH8852** (`magicBox.getSystemInfoNew`) | sin indicar variante (V100/V200/V210) |
-| Firmware | 2.800.0000000.18.R (2024-05-24) | más nuevo que cualquier firmware público encontrado |
-| Anti-rollback | `getAntiFallBackCaps → {"Type":"OTP"}` | no se puede volver a versiones anteriores |
-| OTP | `publicKeySHA: isWrited=true`, `HteeEnable: isWrited=true` | clave pública grabada en el chip → firmware **firmado** |
-| CGI/web | `SupportCGICfg: false`, HTTP solo responde ONVIF | la línea "IPC-Consumer" no tiene web por diseño |
-| Actualización | `upgrader.prepare/appendData/execute` por DVRIP, `CloudUpgrader` | solo aceptará imágenes firmadas por Imou/Dahua |
+| SoC | Fullhan **FH8852** (`magicBox.getSystemInfoNew`) | variant not stated (V100/V200/V210) |
+| Firmware | 2.800.0000000.18.R (2024-05-24) | newer than any public firmware found |
+| Anti-rollback | `getAntiFallBackCaps → {"Type":"OTP"}` | cannot go back to earlier versions |
+| OTP | `publicKeySHA: isWrited=true`, `HteeEnable: isWrited=true` | public key burned into the chip → **signed** firmware |
+| CGI/web | `SupportCGICfg: false`, HTTP only answers ONVIF | the "IPC-Consumer" line has no web UI by design |
+| Update | `upgrader.prepare/appendData/execute` over DVRIP, `CloudUpgrader` | will only accept images signed by Imou/Dahua |
 
-## Opciones
+## Options
 
-### 1. Otro firmware oficial (Dahua, Amcrest) — ❌ no recomendable
-- Imou no publica firmware descargable para la F42/F42-D; se actualiza desde la app.
-- El único archivo público asociado a esta plataforma es un firmware **Amcrest de 2022**: más antiguo
-  (el anti-rollback lo rechazará) y tampoco tiene web.
-- Precedente: en una IPC-F42P alguien intentó cargar firmware Dahua con ConfigTool; se paró al 50 % y la
-  cámara volvió al firmware Imou (no se brickeó, pero no funcionó).
-- Hay casos de cámaras Imou/Dahua brickeadas en actualizaciones fallidas, recuperables solo por puerto serie.
+### 1. Another official firmware (Dahua, Amcrest) — ❌ not recommended
+- Imou doesn't publish downloadable firmware for the F42/F42-D; it is updated from the app.
+- The only public file associated with this platform is a **2022 Amcrest** firmware: older
+  (anti-rollback will reject it) and it has no web UI either.
+- Precedent: on an IPC-F42P someone tried to load Dahua firmware with ConfigTool; it stopped at 50 % and the
+  camera went back to the Imou firmware (it didn't brick, but it didn't work).
+- There are cases of Imou/Dahua cameras bricked by failed updates, recoverable only via serial port.
 
-### 2. OpenIPC (firmware libre) — ⚠ solo para expertos, alto riesgo
-- OpenIPC tiene el FH8852 en estado **WIP/MVP** (V200: vídeo básico, desarrollo parado).
-- Instalación: abrir la cámara, adaptador serie (UART 3,3 V), interrumpir el arranque y cargar por
-  TFTP/SD, tras copiar la flash original.
-- Con firmware firmado y clave en OTP, es probable que el cargador de arranque esté bloqueado → inviable
-  o muy difícil. Aunque funcionara, se perderían funciones (IR, audio, WiFi poco pulidos).
+### 2. OpenIPC (open firmware) — ⚠ experts only, high risk
+- OpenIPC has the FH8852 in **WIP/MVP** status (V200: basic video, development stalled).
+- Installation: open the camera, serial adapter (3.3 V UART), interrupt the boot and load via
+  TFTP/SD, after backing up the original flash.
+- With signed firmware and a key in OTP, the bootloader is probably locked → infeasible
+  or very difficult. Even if it worked, features would be lost (IR, audio, WiFi not very polished).
 
-### 3. Lo que sí funciona: control local sin cambiar firmware — ✅
-- **Este repositorio**: `imou web` (interfaz web local), `imou config/wifi/time/recordings/...` (DVRIP 37777).
-- **ONVIF** (puerto 80, usuario admin): perfiles, flujo principal 2560×1440 y secundario 640×480, eventos,
-  imagen. Sirve para Home Assistant (integración ONVIF), Frigate, go2rtc (web en :1984), Agent DVR.
-- **RTSP** (554): directo, reproducción e incluso archivos de la microSD.
-- Bloquear la salida a internet de la cámara en el router (ya lo tienes) → 100 % local.
-- Integraciones a evitar si quieres local: "Imou" de Home Assistant e `imou_life` usan la **nube**.
-  La integración "Dahua" (rroller) usa CGI, que este firmware no tiene.
+### 3. What does work: local control without changing firmware — ✅
+- **This repository**: `imou web` (local web interface), `imou config/wifi/time/recordings/...` (DVRIP 37777).
+- **ONVIF** (port 80, user admin): profiles, main stream 2560×1440 and sub stream 640×480, events,
+  image. Works with Home Assistant (ONVIF integration), Frigate, go2rtc (web on :1984), Agent DVR.
+- **RTSP** (554): live, playback and even microSD files.
+- Block the camera's internet access at the router (you already have) → 100 % local.
+- Integrations to avoid if you want local: Home Assistant's "Imou" and `imou_life` use the **cloud**.
+  The "Dahua" integration (rroller) uses CGI, which this firmware doesn't have.
 
-## Recomendación
+## Recommendation
 
-No flashear. Usar `imou web` + ONVIF/RTSP. Si algún día se quiere experimentar con OpenIPC, hacerlo
-con una cámara de repuesto, tras identificar la variante exacta del chip abriendo la carcasa, y
-asumiendo que puede quedar inservible.
+Don't flash. Use `imou web` + ONVIF/RTSP. If you ever want to experiment with OpenIPC, do it
+with a spare camera, after identifying the exact chip variant by opening the housing, and
+accepting that it may end up unusable.
 
-## Fuentes
+## Sources
 - https://www.imou.com/support/download/firmware
 - https://dahua.randomcpu.com/device/ipc-f42-d-imou/
 - https://github.com/user2684/imou_life/issues/53

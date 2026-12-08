@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "imoulocal"
 version = "0.1.0"
-description = "Control local de cámaras Imou/Dahua sin nube ni apps (DHIP + DVRIP + RTSP)"
+description = "Local control of Imou/Dahua cameras without cloud or apps (DHIP + DVRIP + RTSP), with documentation of how they work"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"

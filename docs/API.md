@@ -1,12 +1,12 @@
-# Mapa del API (IPC-F42-D, firmware 2.800.0000000.18.R)
+# API map (IPC-F42-D, firmware 2.800.0000000.18.R)
 
-Obtenido con `<servicio>.listMethod` y probando lecturas. ✅ = probado y funciona,
-❌ = devuelve error, — = no probado. ⚠ = peligroso (puede inutilizar la cámara o borrar datos;
-`imou call` lo bloquea).
+Obtained with `<service>.listMethod` and by testing reads. ✅ = tested and works,
+❌ = returns an error, — = not tested. ⚠ = dangerous (can brick the camera or erase data;
+`imou call` blocks it).
 
-## Servicios y métodos
+## Services and methods
 
-| Servicio | Métodos |
+| Service | Methods |
 |---|---|
 | magicBox | getDeviceType ✅, getDeviceClass ✅, getSoftwareVersion ✅, getHardwareVersion ✅, getSerialNo ✅, getProductDefinition ✅, getSystemInfoNew ✅, getOSInfo ✅, getVendor ✅, getMarketArea ✅, getTracingCode ✅, getBootParameter ✅, getOtpInfo ✅, getAntiFallBackCaps ✅, getWorkModeCaps ✅, reboot —, shutdown ⚠, resetSystem ⚠, setBootParams ⚠, setOtpInfo ⚠, setAntiFallBackInfo ⚠, setTracingCode ⚠ |
 | global | getCurrentTime ✅, setCurrentTime —, keepAlive ✅, logout ✅ |
@@ -14,170 +14,170 @@ Obtenido con `<servicio>.listMethod` y probando lecturas. ✅ = probado y funcio
 | userManager | getCaps ✅, getAuthorityList ✅, getUserInfoAll ✅, getGroupInfoAll ✅, getActiveUserInfoAll ✅, getUserNum, getUserInfo, getGroupInfo, getUserInfoByPage, addUser, modifyUser, modifyPassword, addGroup, modifyGroup, deleteUser ⚠, deleteGroup ⚠ |
 | netApp | getNetInterfaces ✅, scanWLanDevices ✅ (`{"Name":"wlan0","SSID":""}`), getDevApInfo ✅ (RSSI), sendTestMail — |
 | storage | getDeviceAllInfo ✅, getDeviceNames ✅, getCaps ✅, getDirectoryPaths ❌ |
-| devStorage (instancia) | getDeviceInfo —, eject —, formatPatition ⚠ |
+| devStorage (instance) | getDeviceInfo —, eject —, formatPatition ⚠ |
 | devVideoInput | getCaps ✅, getCapsEx ✅, getVideoInStatus ✅, getFocusStatus, autoFocus, adjustFocus, forceInfraredLight — |
 | devVideoDetect | getCaps ✅, attachMotionData/detachMotionData — |
 | encode | getCaps ✅, getSmartCaps ✅, getConfigCaps ❌ |
 | devAudioInput / devAudioOutput | getCaps ✅ / closePlayAlg — |
-| snapManager | getCaps ✅, snapshot ✅ (no devuelve ruta), attachFileProc — |
-| mediaFileFind (instancia `factory.create`) | findFile ✅, findNextFile ✅, close ✅, destroy ✅ |
-| eventManager (instancia) | attach ✅, detach ✅, getCaps ✅, getEventIndexes ✅, notify, getEventData… |
-| log (instancia) | getCaps ✅, startFind ❌, getCount, doFind, doSeekFind, stopFind, clear ⚠ |
+| snapManager | getCaps ✅, snapshot ✅ (does not return a path), attachFileProc — |
+| mediaFileFind (instance via `factory.create`) | findFile ✅, findNextFile ✅, close ✅, destroy ✅ |
+| eventManager (instance) | attach ✅, detach ✅, getCaps ✅, getEventIndexes ✅, notify, getEventData… |
+| log (instance) | getCaps ✅, startFind ❌, getCount, doFind, doSeekFind, stopFind, clear ⚠ |
 | recordManager | getCaps ✅, start/stop — |
 | alarm | getInState ✅, getAlarmCaps ✅ |
 | upgrader | getState ✅, getUpdateSerial ✅, prepare/appendData/execute ⚠ (firmware) |
 | CloudUpgrader | getAutoCheck ✅, getState ✅, check —, execute ⚠ |
 | Security | getEncryptInfo ✅, modifyPasswordPlain, addUserPlain |
 | PasswdFind | getContact ✅, getDescript ❌, checkAuthCode, resetPassword, setContact |
-| DevInit | getStatus ✅, account ✅ (por DHIP), access, getCurrentTime, setCurrentTime |
-| FileManager (instancia) | downloadFile ❌, downloadPiece ❌, uploadFile, preUploadFile |
+| DevInit | getStatus ✅, account ✅ (via DHIP), access, getCurrentTime, setCurrentTime |
+| FileManager (instance) | downloadFile ❌, downloadPiece ❌, uploadFile, preUploadFile |
 | system | listMethod ✅, getCaps ✅, multiSec, attachSec, detachSec |
 
-## Secciones de configuración (52)
+## Configuration sections (52)
 
-Red: `Network` `WLan` `AccessPoint` `DVRIP` `RTSP` `Web` `Multicast` `AccessFilter` `DeviceDiscovery` `Telnet` `Email` `NAS`
-Hora: `NTP` (`TimeZone` = índice: 0 → GMT+0, 1 → GMT+1, … 13 → GMT+8) `Locales` (DST)
-Vídeo: `Encode` `EncodeEncrypt` `SmartEncode` `VideoInOptions` `VideoInMode` `VideoColor` `VideoInDayNight`
+Network: `Network` `WLan` `AccessPoint` `DVRIP` `RTSP` `Web` `Multicast` `AccessFilter` `DeviceDiscovery` `Telnet` `Email` `NAS`
+Time: `NTP` (`TimeZone` = index: 0 → GMT+0, 1 → GMT+1, … 13 → GMT+8) `Locales` (DST)
+Video: `Encode` `EncodeEncrypt` `SmartEncode` `VideoInOptions` `VideoInMode` `VideoColor` `VideoInDayNight`
 `VideoInSharpness` `VideoInDenoise` `VideoImageControl` (Mirror/Flip/Rotate90) `VideoWidget` (OSD) `ChannelTitle` `VideoStandard`
-Luz: `Lighting` `LightingScheme` (InfraredMode…)
-Detección: `MotionDetect` `SmartMotionDetect` (Human/Vehicle) `AudioDetect`
-Grabación: `RecordMode` `Record` `RecordStoragePoint` `Snap` `MediaGlobal` (OverWrite) `StorageGroup`
-Avisos: `LoginFailureAlarm` `NetAbort` `IPConflict` `StorageNotExist` `StorageFailure` `StorageLowSpace`
+Light: `Lighting` `LightingScheme` (InfraredMode…)
+Detection: `MotionDetect` `SmartMotionDetect` (Human/Vehicle) `AudioDetect`
+Recording: `RecordMode` `Record` `RecordStoragePoint` `Snap` `MediaGlobal` (OverWrite) `StorageGroup`
+Alerts: `LoginFailureAlarm` `NetAbort` `IPConflict` `StorageNotExist` `StorageFailure` `StorageLowSpace`
 Audio: `AudioInput` `AudioInputVolume` `AudioOutputVolume`
-Nube / plataformas: `VSP_PaaS` (nube Imou/Lechange) `T2UServer` (P2P) `VSP_GAYS` (GB28181) `VSP_CGI`
-Sistema: `General` (bloqueo de login) `AutoMaintain` (reinicio programado)
+Cloud / platforms: `VSP_PaaS` (Imou/Lechange cloud) `T2UServer` (P2P) `VSP_GAYS` (GB28181) `VSP_CGI`
+System: `General` (login lockout) `AutoMaintain` (scheduled reboot)
 
-`TimeSection`: lista por día de la semana de 6 franjas `"MÁSCARA HH:MM:SS-HH:MM:SS"`; la máscara son
-bits de tipo de grabación/evento (en esta cámara `393222` = 0x60006 en `Record` y `Snap`).
+`TimeSection`: per-weekday list of 6 slots `"MÁSCARA HH:MM:SS-HH:MM:SS"` (MÁSCARA = mask); the mask is
+recording/event-type bits (on this camera `393222` = 0x60006 in `Record` and `Snap`).
 
-## Hechos del dispositivo
+## Device facts
 
-- SoC Fullhan **FH8852**, Linux, plataforma "HummingBird", RTC presente.
-- Anti-rollback por **OTP** (`getAntiFallBackCaps → {"Type":"OTP"}`, `publicKeySHA` escrito):
-  el firmware muy probablemente va firmado → no se puede instalar firmware arbitrario por `upgrader`.
-- Nube Imou (`VSP_PaaS`) y P2P (`T2UServer`) desactivados mientras no se vincula a la app.
-- `ConfigBackupFilelist.VersionType: Encrypt` → el `exportPackConfig` sale cifrado.
-- Botón WiFi: doble pulsación → `SoftAPV2` (modo punto de acceso para emparejar).
+- Fullhan **FH8852** SoC, Linux, "HummingBird" platform, RTC present.
+- Anti-rollback via **OTP** (`getAntiFallBackCaps → {"Type":"OTP"}`, `publicKeySHA` written):
+  firmware is most likely signed → arbitrary firmware cannot be installed through `upgrader`.
+- Imou cloud (`VSP_PaaS`) and P2P (`T2UServer`) disabled as long as the camera is not paired with the app.
+- `ConfigBackupFilelist.VersionType: Encrypt` → `exportPackConfig` output is encrypted.
+- WiFi button: double press → `SoftAPV2` (access point mode for pairing).
 
-## Textos sobre el vídeo (OSD) y logo Imou
+## On-screen text (OSD) and Imou logo
 
-- El logo "imou" de la esquina inferior derecha es el **OSD común**: `VideoWidget[0].CommonOsdEnable`
-  (`magicBox.getProductDefinition` → `ForceCommonOsd: 1`, `CommonOSDCount: 1`). Con `false` desaparece.
-- En esa misma esquina está el **título del canal**: texto en `ChannelTitle[0].Name` y visibilidad en
-  `VideoWidget[0].ChannelTitle.EncodeBlend` (grabación/RTSP) y `.PreviewBlend`.
-- Fecha y hora: `VideoWidget[0].TimeTitle.EncodeBlend`.
-- La foto ONVIF de la IPC-F42 (SSC327DE, 16.R) sale **sin** textos (ni fecha ni logo); en las IPC-F42-D sí
-  los lleva.
-- `imou osd --name "Ubicación"` hace todo esto con copia previa.
+- The "imou" logo in the bottom-right corner is the **common OSD**: `VideoWidget[0].CommonOsdEnable`
+  (`magicBox.getProductDefinition` → `ForceCommonOsd: 1`, `CommonOSDCount: 1`). Setting it to `false` removes it.
+- The same corner holds the **channel title**: text in `ChannelTitle[0].Name` and visibility in
+  `VideoWidget[0].ChannelTitle.EncodeBlend` (recording/RTSP) and `.PreviewBlend`.
+- Date and time: `VideoWidget[0].TimeTitle.EncodeBlend`.
+- The ONVIF snapshot from the IPC-F42 (SSC327DE, 16.R) comes out **without** overlays (no date, no logo); on the IPC-F42-D
+  they are present.
+- `imou osd --name "Garden"` does all of this, taking a backup first.
 
-## Hora: zona, horario de verano y NTP
+## Time: zone, daylight saving time and NTP
 
-- `global.setCurrentTime` espera la hora **local** de la cámara.
-- `Locales.DSTStart/DSTEnd`: `Month`, `Week` (-1 = última, 1..5 = n-ésima; 0 = fecha fija con `Day` = día del
-  mes), `Day` (día de la semana, 0 = domingo), `Hour`, `Minute`. La app Imou pone `Week -1, Day 0`, meses 3 y 10,
-  pero a las 0:00; las horas oficiales UE son 2:00 (inicio) y 3:00 (fin). `dvrip.dst_active()` evalúa las reglas.
-- **Sin reloj con pila**: tras reiniciar, la hora es `2000-01-01 01:00`. Con NTP local (`NTP.Address` = router)
-  se corrige en menos de un minuto (comprobado).
+- `global.setCurrentTime` expects the camera's **local** time.
+- `Locales.DSTStart/DSTEnd`: `Month`, `Week` (-1 = last, 1..5 = n-th; 0 = fixed date with `Day` = day of the
+  month), `Day` (day of the week, 0 = Sunday), `Hour`, `Minute`. The Imou app sets `Week -1, Day 0`, months 3 and 10,
+  but at 0:00; the official EU times are 2:00 (start) and 3:00 (end). `dvrip.dst_active()` evaluates the rules.
+- **No battery-backed clock**: after a reboot, the time is `2000-01-01 01:00`. With local NTP (`NTP.Address` = router)
+  it is corrected in under a minute (verified).
 
-## Zonas de detección de movimiento
+## Motion detection zones
 
-- `devVideoDetect.getCaps`: cuadrícula `MotionColumns` 22 × `MotionRows` 18, `MotionDetectWindow` 4 zonas,
+- `devVideoDetect.getCaps`: grid of `MotionColumns` 22 × `MotionRows` 18, `MotionDetectWindow` 4 zones,
   `SmartMotion.SmartType: ["Human"]`.
-- `MotionDetect[0].MotionDetectWindow[i]`: `Region` = 18 enteros (uno por fila), máscara de 22 bits
-  (4194303 = fila entera); `Sensitive` 0-100; `Threshold` (% del área); `Window` en coordenadas 0-8191.
-  Orden de bits: bit 0 = columna izquierda según la convención Dahua — **pendiente de verificar** con movimiento real.
-- `devVideoDetect.factory.instance {"channel":0}` + `attachMotionData {}` se aceptan, pero sin movimiento no
-  llega ninguna notificación (probado 15 s).
-- La web tiene un editor en `/zones`.
+- `MotionDetect[0].MotionDetectWindow[i]`: `Region` = 18 integers (one per row), 22-bit mask
+  (4194303 = full row); `Sensitive` 0-100; `Threshold` (% of area); `Window` in 0-8191 coordinates.
+  Bit order: bit 0 = left column per the Dahua convention — **still to be verified** with real motion.
+- `devVideoDetect.factory.instance {"channel":0}` + `attachMotionData {}` are accepted, but without motion no
+  notification arrives (tested for 15 s).
+- The web UI has an editor at `/zones`.
 
-## Eventos (`eventManager`)
+## Events (`eventManager`)
 
-`eventManager.factory.instance` → `eventManager.attach {"codes":["All"]}`; llegan notificaciones
-`{"SID", "eventList":[{"Code","Action","Index","Data":{"LocaleTime","UTC","Name"}}]}`. Vistos con una persona
-cruzando (IPC-F42, 2026-12-08):
+`eventManager.factory.instance` → `eventManager.attach {"codes":["All"]}`; notifications arrive as
+`{"SID", "eventList":[{"Code","Action","Index","Data":{"LocaleTime","UTC","Name"}}]}`. Observed with a person
+walking by (IPC-F42, 2026-12-08):
 
-| Código | Qué es |
+| Code | What it is |
 |---|---|
-| `VideoMotion` Start/Stop | movimiento en las zonas de `MotionDetect` |
-| `SmartMotionHuman` Start/Stop | detección inteligente de persona (~10 s después del movimiento) |
+| `VideoMotion` Start/Stop | motion in the `MotionDetect` zones |
+| `SmartMotionHuman` Start/Stop | smart person detection (~10 s after the motion) |
 
-`imou watch DIR` se suscribe a todas las cámaras y guarda foto + registro en cada `Start`.
+`imou watch DIR` subscribes to all cameras and saves a snapshot + log entry on each `Start`.
 
-## PTZ (cámaras motorizadas)
+## PTZ (motorized cameras)
 
-**Probado** en IPC-A43 (fw 19.R) e IPC-A22E (fw 13.R, Lechange):
+**Tested** on IPC-A43 (fw 19.R) and IPC-A22E (fw 13.R, Lechange):
 
 | | IPC-A43 | IPC-A22E |
 |---|---|---|
-| `ptz.listMethod` | start, stop, getCurrentProtocolCaps, factory.instance, moveAbsolutely, moveContinuously, stopMove, getStatus | igual sin getStatus |
-| Posición | `getStatus` → `Position "giro,incl,zoom"` (décimas de grado), `MoveStatus` | no disponible |
-| Presets | (sección `PtzPreset` da error) | sección `PtzPreset`: 8 × `{Name, Enable, Position}`; caps `PresetMax 25` |
-| Mover | `ptz.start/stop {code: Left…, arg2: velocidad}` ✔ | ✔ |
-| Absoluto | `ptz.moveAbsolutely {"position":[x,y,0],"speed":[1,1,1]}` con `x = 1 − décimas/1800` ✔ | — |
+| `ptz.listMethod` | start, stop, getCurrentProtocolCaps, factory.instance, moveAbsolutely, moveContinuously, stopMove, getStatus | same without getStatus |
+| Position | `getStatus` → `Position "giro,incl,zoom"` (pan,tilt,zoom; tenths of a degree), `MoveStatus` | not available |
+| Presets | (section `PtzPreset` returns an error) | section `PtzPreset`: 8 × `{Name, Enable, Position}`; caps `PresetMax 25` |
+| Move | `ptz.start/stop {code: Left…, arg2: velocidad}` (velocidad = speed) ✔ | ✔ |
+| Absolute | `ptz.moveAbsolutely {"position":[x,y,0],"speed":[1,1,1]}` with `x = 1 − décimas/1800` (décimas = tenths of a degree) ✔ | — |
 
 `getCurrentProtocolCaps` (A22E): `Pan/Tile/Preset/MoveAbsolutely true`, `Zoom/Focus/Iris false`,
 `PanSpeedMax 255`, `PresetMax 25`, `TourMax 8`.
 
-Notas previas (antes de tener una PTZ):
+Earlier notes (before having a PTZ):
 
-- **ONVIF** `/onvif/ptz_service`: las cámaras fijas también exponen un nodo `PTZ000` (velocidades -1..1,
-  `MaximumNumberOfPresets 0`, sin zoom ni "home"), perfil `Profile000`. `GetStatus` responde; `Stop` da
-  "profile token does not reference a PTZ configuration"; `GetPresets` "not implemented". Sirvió para validar el
-  formato. Según usuarios de Home Assistant, las Imou PTZ se mueven con `ContinuousMove`, pero sus presets ONVIF
-  no funcionan.
+- **ONVIF** `/onvif/ptz_service`: fixed cameras also expose a `PTZ000` node (speeds -1..1,
+  `MaximumNumberOfPresets 0`, no zoom or "home"), profile `Profile000`. `GetStatus` responds; `Stop` gives
+  "profile token does not reference a PTZ configuration"; `GetPresets` "not implemented". It was useful to validate the
+  format. According to Home Assistant users, Imou PTZ cameras move with `ContinuousMove`, but their ONVIF presets
+  don't work.
 - **Dahua** (DVRIP): `ptz.factory.instance`, `ptz.start`/`ptz.stop` `{"code","arg1","arg2","arg3","arg4"}`,
   `ptz.getPresets` → `{"presets":[{"Index","Name"}]}`, `ptz.getStatus` → `{"status":{"Postion",...}}`
-  (fuente: librería ipcmanview). Códigos según la API HTTP de Dahua: `Up Down Left Right LeftUp RightUp LeftDown
-  RightDown ZoomTele ZoomWide GotoPreset SetPreset` (velocidad 1-8 en `arg2`; nº de preset en `arg2`).
-  Las cámaras fijas no tienen el servicio `ptz`.
-- `imoulocal/ptz.py` elige Dahua si la cámara anuncia `ptz.listMethod`; si no, ONVIF.
+  (source: ipcmanview library). Codes per the Dahua HTTP API: `Up Down Left Right LeftUp RightUp LeftDown
+  RightDown ZoomTele ZoomWide GotoPreset SetPreset` (speed 1-8 in `arg2`; preset number in `arg2`).
+  Fixed cameras do not have the `ptz` service.
+- `imoulocal/ptz.py` picks Dahua if the camera advertises `ptz.listMethod`; otherwise ONVIF.
 
-## Imagen, vídeo y máscaras
+## Image, video and masks
 
-- Imagen: hay 3 perfiles (día, noche, normal) en `VideoColor[0][i]`, `VideoInSharpness[0][i]`,
-  `VideoInDayNight[0][i]`, `VideoInBacklight[0][i]`; `VideoInMode` (`Mode 0`, `Config [0]`) indica que se usa el 0.
-  Día/noche `Mode`: `Brightness` (automático), `Color`, `BlackWhite`. Contraluz: `Off`, `Backlight`,
+- Image: there are 3 profiles (day, night, normal) in `VideoColor[0][i]`, `VideoInSharpness[0][i]`,
+  `VideoInDayNight[0][i]`, `VideoInBacklight[0][i]`; `VideoInMode` (`Mode 0`, `Config [0]`) indicates profile 0 is in use.
+  Day/night `Mode`: `Brightness` (automatic), `Color`, `BlackWhite`. Backlight: `Off`, `Backlight`,
   `GlareInhibition`, `WideDynamic`.
-- Vídeo: `Encode[0].MainFormat[0..3]` (normal, movimiento, alarma…; la app los deja iguales) y
-  `ExtraFormat[0..2]`. `encode.getConfigCaps` da `internal error`; las resoluciones válidas están en
-  `magicBox.getProductDefinition` → `EncodingResolutionLimit` (principal `2560x1440, 1080P, 1_3M, 720P`;
-  secundario `VGA, 640x360, QVGA`) y `MaxMainStreamBitrate` (4096). `StreamSourceEncode` muestra cómo lo presenta
-  la app: "4MP" o "1080P". La app puede dejar una cámara de 4 MP grabando a 1080P.
-- Máscaras de privacidad: `VideoWidget[0].Covers[0..3]`, `Rect` en 0-8191 y `EncodeBlend`/`PreviewBlend`.
-- La web (`/image`, `/masks`) valida contra estos valores, hace copia y relee tras guardar.
+- Video: `Encode[0].MainFormat[0..3]` (normal, motion, alarm…; the app keeps them identical) and
+  `ExtraFormat[0..2]`. `encode.getConfigCaps` gives `internal error`; valid resolutions are in
+  `magicBox.getProductDefinition` → `EncodingResolutionLimit` (main `2560x1440, 1080P, 1_3M, 720P`;
+  sub `VGA, 640x360, QVGA`) and `MaxMainStreamBitrate` (4096). `StreamSourceEncode` shows how the app presents it:
+  "4MP" or "1080P". The app may leave a 4 MP camera recording at 1080P.
+- Privacy masks: `VideoWidget[0].Covers[0..3]`, `Rect` in 0-8191 and `EncodeBlend`/`PreviewBlend`.
+- The web UI (`/image`, `/masks`) validates against these values, takes a backup and re-reads after saving.
 
-## Grabación, sonido, mantenimiento, FTP y seguridad
+## Recording, sound, maintenance, FTP and security
 
-| Sección | Campos | Notas |
+| Section | Fields | Notes |
 |---|---|---|
-| `RecordMode[0]` | `Mode` 0 = según horario, 1 = siempre (manual), 2 = desactivada | semántica según la API Dahua |
-| `Record[0]` | `TimeSection` 8 días × 6 franjas `"MÁSCARA HH:MM:SS-HH:MM:SS"`, `PreRecord` | máscara: bit 0 continua, bit 1 detección, bit 2 alarma; +16 flujo secundario. De fábrica/app: `393222` = 0x60006 (solo detección) |
-| `MotionDetect[0].EventHandler` | `RecordEnable`, `RecordLatch` (s tras el movimiento), `SnapshotEnable` | |
-| `SmartEncode[0]` | `Enable` (H.265+) | conflictos en `ProductDefinition.SmartEncodeConflict` |
-| `AudioDetect[0]` | `Enable`, `AnomalyDetect` + `AnomalySensitive`, `MutationDetect` + `MutationThreold` (sic) | eventos `AudioAnomaly`/`AudioMutation` (nombres Dahua, sin verificar) |
+| `RecordMode[0]` | `Mode` 0 = per schedule, 1 = always (manual), 2 = disabled | semantics per the Dahua API |
+| `Record[0]` | `TimeSection` 8 days × 6 slots `"MÁSCARA HH:MM:SS-HH:MM:SS"` (MÁSCARA = mask), `PreRecord` | mask: bit 0 continuous, bit 1 detection, bit 2 alarm; +16 sub stream. Factory/app default: `393222` = 0x60006 (detection only) |
+| `MotionDetect[0].EventHandler` | `RecordEnable`, `RecordLatch` (s after the motion), `SnapshotEnable` | |
+| `SmartEncode[0]` | `Enable` (H.265+) | conflicts in `ProductDefinition.SmartEncodeConflict` |
+| `AudioDetect[0]` | `Enable`, `AnomalyDetect` + `AnomalySensitive`, `MutationDetect` + `MutationThreold` (sic) | events `AudioAnomaly`/`AudioMutation` (Dahua names, unverified) |
 | `AudioInputVolume`, `AudioOutputVolume` | `[0-100]` | |
-| `AutoMaintain` | `AutoRebootEnable`, `AutoRebootDay` (-1 nunca, 0-6 dom-sáb, 7 diario), `Hour`, `Minute` | días según la API Dahua |
-| `StorageLowSpace` (`LowerLimit` %), `StorageFailure`, `StorageNotExist`, `NetAbort`, `IPConflict`, `LoginFailureAlarm` | `Enable` | generan eventos |
+| `AutoMaintain` | `AutoRebootEnable`, `AutoRebootDay` (-1 never, 0-6 Sun-Sat, 7 daily), `Hour`, `Minute` | days per the Dahua API |
+| `StorageLowSpace` (`LowerLimit` %), `StorageFailure`, `StorageNotExist`, `NetAbort`, `IPConflict`, `LoginFailureAlarm` | `Enable` | generate events |
 | `NAS[0]` (FTP) | `Enable`, `Address`, `Port`, `UserName`, `Password`, `Directory` | `NAS[1]` iSCSI, `NAS[2]` NFS |
-| `RecordStoragePoint[0]` | `{TimingRecord, VideoDetectRecord, AlarmRecord, …SnapShot}.{Local, FTP, …}` | qué se sube |
-| `AccessFilter` | `Enable`, `Type: TrustList`, `TrustList`, `TrustEnable` | la web no deja activarla sin la IP propia |
-| `Multicast.RTP[*].Enable`, `Telnet.Enable` | | multicast activado de fábrica (224.1.2.4) |
-| `Email` | servidor SMTP, destinatarios | `netApp.sendTestMail`; requiere un SMTP accesible (no implementado en la web) |
+| `RecordStoragePoint[0]` | `{TimingRecord, VideoDetectRecord, AlarmRecord, …SnapShot}.{Local, FTP, …}` | what gets uploaded |
+| `AccessFilter` | `Enable`, `Type: TrustList`, `TrustList`, `TrustEnable` | the web UI won't enable it without your own IP |
+| `Multicast.RTP[*].Enable`, `Telnet.Enable` | | multicast enabled by default (224.1.2.4) |
+| `Email` | SMTP server, recipients | `netApp.sendTestMail`; requires a reachable SMTP server (not implemented in the web UI) |
 
-- **`setConfig NAS` devuelve `result: false` sin error** en el IPC-F42-D (fw 18.R), aunque se reenvíe la tabla
-  tal cual: la subida FTP no es configurable por esta vía. El resto de secciones de la tabla sí aceptan escritura.
-- No hay método para probar el FTP (`SupportFtpTest` está en la definición de producto pero no se encontró el método).
-- Con varias sesiones abiertas a la vez (p. ej. `imou watch` + la web), `getConfig` falla a veces con
-  `Authority:check failure` (285278249): es pasajero, `dvrip.Client` reintenta.
+- **`setConfig NAS` returns `result: false` with no error** on the IPC-F42-D (fw 18.R), even when resending the table
+  unchanged: FTP upload cannot be configured this way. The other sections in the table do accept writes.
+- There is no method to test FTP (`SupportFtpTest` is in the product definition but the method was not found).
+- With several sessions open at once (e.g. `imou watch` + the web UI), `getConfig` sometimes fails with
+  `Authority:check failure` (285278249): it is transient, `dvrip.Client` retries.
 
-## Otras capacidades revisadas
+## Other capabilities reviewed
 
-| Qué | Resultado |
+| What | Result |
 |---|---|
-| Fotos programadas en la SD (`Snap`) | `snapManager.getCaps` → `SupportSnapSchedule: false`: **no soportado** (usar `imou timelapse`) |
-| Seguimiento automático (`IntelliTracker` en la definición de producto) | sin sección de configuración en cámaras fijas; es de las PTZ |
-| Login cifrado (`DVRIP_TLS`) | la sección `DVRIP` no tiene puerto TLS (`TCPPort 37777`, `UDPPort 37778`, `MaxConnections 10`); no implementado |
-| `VSP_GAYS` | protocolo GB28181 (vídeo vigilancia estatal china), desactivado |
-| Imagen avanzada | `VideoInExposure` (`Compensation`, `AntiFlicker`, `GainMax`…), `VideoInWhiteBalance` (`Mode`, ganancias), `VideoInDenoise` (`2DLevel`, `3DAutoType.AutoLevel`) — perfil 0 |
-| Luz y sirena al detectar | `MotionDetect/SmartMotionDetect[0].EventHandler.LightingLink{Enable, FilckerLightType, FilckerTimes, FilckerIntevalTime}` y `VoiceEnable` (sin probar en una cámara con foco) |
-| Vídeo cifrado | `EncodeEncrypt[0][0].EncryptEnable` (AES); los reproductores normales dejan de ver el vídeo |
+| Scheduled snapshots to SD (`Snap`) | `snapManager.getCaps` → `SupportSnapSchedule: false`: **not supported** (use `imou timelapse`) |
+| Auto-tracking (`IntelliTracker` in the product definition) | no configuration section on fixed cameras; it's a PTZ feature |
+| Encrypted login (`DVRIP_TLS`) | the `DVRIP` section has no TLS port (`TCPPort 37777`, `UDPPort 37778`, `MaxConnections 10`); not implemented |
+| `VSP_GAYS` | GB28181 protocol (Chinese national video surveillance standard), disabled |
+| Advanced image | `VideoInExposure` (`Compensation`, `AntiFlicker`, `GainMax`…), `VideoInWhiteBalance` (`Mode`, gains), `VideoInDenoise` (`2DLevel`, `3DAutoType.AutoLevel`) — profile 0 |
+| Light and siren on detection | `MotionDetect/SmartMotionDetect[0].EventHandler.LightingLink{Enable, FilckerLightType, FilckerTimes, FilckerIntevalTime}` and `VoiceEnable` (untested on a camera with a spotlight) |
+| Encrypted video | `EncodeEncrypt[0][0].EncryptEnable` (AES); regular players can no longer display the video |
