@@ -1,9 +1,48 @@
-# imou-local-control (`imoulocal`)
+# imou-local-control
 
-Control **100 % local** de cámaras Imou (y Dahua): sin nube, sin la app Imou Life, sin ConfigTool,
-sin internet.
+**Un repositorio de conocimiento sobre cómo funcionan por dentro las cámaras Imou (y Dahua)**, para poder
+**configurarlas a mano, en local**, sin ConfigTool, sin SmartPSS, sin la app Imou Life/DMSS, sin nube y sin
+internet.
 
-Probado con cinco modelos (tres fijas y dos motorizadas):
+> **Lo importante de este proyecto es la documentación, no la web.** El objetivo es entender y dejar escrito
+> qué protocolos hablan estas cámaras, qué mensajes aceptan, qué hace cada sección de su configuración y qué
+> trampas tienen, para que cualquiera pueda gestionarlas con herramientas propias o a mano. El código
+> (`imoulocal`) es una **implementación de referencia** que demuestra que lo documentado funciona; la interfaz
+> web es solo un extra cómodo construido encima.
+
+## Por dónde empezar
+
+1. **[`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md)** — todo lo aprendido en un solo sitio, en lenguaje llano:
+   cómo descubrir e inicializar una cámara reseteada, la WiFi, la hora (no tienen reloj con pila), quitar la
+   nube, textos y logo, detección, luz y sirena, PTZ, qué **no** funciona aunque aparezca en la configuración,
+   y las lecciones de método.
+2. **[`docs/PROTOCOL.md`](docs/PROTOCOL.md)** — los protocolos byte a byte y cómo se averiguaron:
+   **DHIP** (descubrimiento e inicialización por UDP, con el cifrado de la contraseña inicial), **DVRIP**
+   (login y JSON-RPC en el puerto 37777, por donde pasa *toda* la configuración) y **RTSP** (vídeo, grabaciones
+   de la microSD).
+3. **[`docs/API.md`](docs/API.md)** — referencia de servicios, métodos y secciones de configuración
+   (`NTP`, `Locales`, `MotionDetect`, `VideoWidget`, `Encode`, `PtzPreset`…), con sus valores y significado.
+4. **[`docs/FIRMWARE.md`](docs/FIRMWARE.md)** — ¿se puede poner un firmware con web? (resumen: no, está firmado).
+
+## Configurar a mano
+
+Con lo documentado basta un cliente DVRIP para leer y cambiar cualquier ajuste. La CLI incluida permite hablar
+con la cámara "en crudo", método a método, igual que lo hacen las apps oficiales:
+
+```bash
+imou discover                                             # DHIP: cámaras de la red, inicializadas o no
+imou init xx:xx:xx:xx:xx:xx                               # poner la contraseña a una cámara reseteada
+imou --host IP methods configManager                      # qué métodos ofrece un servicio
+imou --host IP call configManager.getConfig '{"name":"NTP"}'    # leer una sección
+imou --host IP config set NTP Address=192.168.1.1         # cambiar un valor (con copia previa)
+imou --host IP call magicBox.getProductDefinition          # qué dice el firmware que sabe hacer
+```
+
+Cada cambio hecho así se explica en `docs/`: qué sección tocar, qué valores acepta y qué efecto tiene.
+
+## Modelos probados
+
+Cinco modelos (tres fijas y dos motorizadas):
 
 | Modelo | Tipo | SoC | Firmware |
 |---|---|---|---|
@@ -26,11 +65,13 @@ Diferencias entre modelos que la herramienta ya tiene en cuenta:
 | Aparece en la búsqueda automática | ✔ | ✔ | a veces (se recuerda por nº de serie) | ✔ |
 | Subida FTP / correo | ✘ | ✘ | sin probar | sin probar |
 
-Todo se ha aprendido hablando directamente con la cámara; los detalles están en [`docs/`](docs/).
+Todo se ha aprendido hablando directamente con las cámaras, observando su tráfico y probando con copia y
+restauración; nada procede de documentación oficial.
 
-## Capturas
+## Extra: interfaz web
 
-Interfaz web local (`imou web`). Capturas hechas en el **modo demo**, con cámaras simuladas a partir de respuestas
+Encima de lo anterior hay una web local (`imou web`) que usa los mismos métodos documentados. **No es el
+objetivo del proyecto**, sino una forma cómoda de comprobar que la documentación es correcta. Capturas hechas en el **modo demo**, con cámaras simuladas a partir de respuestas
 reales grabadas y anonimizadas; pruébalo sin cámaras con `python3 tools/demo_web.py` → http://127.0.0.1:8090
 
 | Todas las cámaras | PTZ |
@@ -41,7 +82,7 @@ reales grabadas y anonimizadas; pruébalo sin cámaras con `python3 tools/demo_w
 | **Zonas de detección** | **Luz y sirena al detectar** |
 | ![Zonas de detección](docs/img/zonas.png) | ![Luz y sirena](docs/img/luz.png) |
 
-## Qué puede hacer
+## La implementación de referencia: qué hace `imoulocal`
 
 | Tarea | Comando |
 |---|---|
@@ -121,13 +162,6 @@ Consejos aprendidos:
 - `config set` y la web guardan una copia de la sección antes de cada cambio en `local/backups/`.
 - La salida oculta claves WiFi y contraseñas salvo con `--show-secrets`.
 - `imou web` escucha solo en `127.0.0.1`; con `--bind 0.0.0.0` exige usuario/contraseña.
-
-## Documentación
-
-- [`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md) — **todo lo aprendido, en un solo sitio** (empieza aquí)
-- [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — DHIP, DVRIP, RTSP: formatos y cómo se averiguaron
-- [`docs/API.md`](docs/API.md) — servicios, métodos y secciones de configuración
-- [`docs/FIRMWARE.md`](docs/FIRMWARE.md) — ¿cambiar el firmware por uno con web? (resumen: no)
 
 ## Herramientas de investigación (`tools/`)
 
