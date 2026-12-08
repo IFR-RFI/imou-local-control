@@ -1,0 +1,13 @@
+# Datos locales: copias de configuración (contienen claves WiFi), capturas, claves de pruebas
+local/
+*.pem
+*.jsonl
+*.log
+snapshot*.jpg
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+dist/
