@@ -72,8 +72,10 @@ affected.
 ||lechange.cn^$client='192.168.10.21'|'192.168.10.22'|'192.168.10.23'
 ||quickddns.com^$client='192.168.10.21'|'192.168.10.22'|'192.168.10.23'
 ||dahuaddns.com^$client='192.168.10.21'|'192.168.10.22'|'192.168.10.23'
-||time.windows.com^$client='192.168.10.21'|'192.168.10.22'|'192.168.10.23'
 ```
+
+**Do not block `time.windows.com`** (the factory NTP server): if the router redirects all NTP to itself, a
+freshly reset camera still gets the time through that name, but only if it can resolve it.
 
 `$client` also accepts a CIDR (`$client=192.168.10.0/28`) if the cameras are in their own range.
 
