@@ -102,6 +102,10 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
   (or 640×360), the resolution cannot be changed. On the IPC-F42 the snapshot comes **without overlays** (not even the date).
 - Python's `urllib` digest causes **400 Bad Request** on older firmwares: it has to be done by hand.
 - The IPC-A22E (firmware 2.680) **has no HTTP snapshot** (404): grab a frame from RTSP instead.
+- RTSP sessions need a keepalive: send `GET_PARAMETER` about every 30 s or the camera drops the stream.
+- ONVIF SOAP calls authenticate with **WS-Security** (`UsernameToken` with password digest, nonce and
+  timestamp); the HTTP snapshot uses plain **HTTP digest** instead.
+- The snapshots the camera takes on events (`Encode[0].SnapFormat`) are **1 fps at 640 px wide**.
 - In RTP, **one AAC packet can carry several frames** with a single timestamp: each following frame
   is +1024 samples. Otherwise players warn about repeated timestamps.
 
@@ -130,6 +134,21 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
   reset they are off. In `SmartMotionDetect` (people) `LightingLink` only has `Enable`.
 - The one that does have a spotlight and siren (IPC-F42FE) ships with `LightingScheme: AIMode` and exposes `CoaxialControlIO.control`
   (manual light/siren activation, untested). Those without a spotlight ship with `InfraredMode`: the mode is the clue.
+
+## 9a. Per-model odds and ends
+
+- **Clock**: the IPC-F42FE reports `hasRTC: true` (`magicBox.getSystemInfoNew`) and kept the right time when
+  first powered on; the IPC-A22E reports `hasRTC: false` and booted at 2000-01-01. NTP is still needed on all of
+  them. The A22E also reports `SyncTime.Strategy: "PerLogin"` (meaning not verified).
+- **No microSD**: `storage.getDeviceAllInfo` returns `result: false` with no error instead of an empty list.
+  `magicBox.getSystemInfo` returns `null` on the IPC-A43; `getSystemInfoNew` works on every model tested.
+- **Light/siren camera (IPC-F42FE)**: `FloodLightMode` and `AlarmOut` exist as names but `getConfig` fails
+  (`268959743`, "Unknown error"), so manual control does not go through them; `CoaxialControlIO.getCaps` /
+  `.control` and `alarm.getAlarmCaps`/`getOutState` are the candidates (not tested).
+- **PTZ tours** (`PtzTour`, IPC-A22E): one tour with 8 entries `[preset, dwell, speed]`-like triples
+  (`[-1, 5, 1]` = empty); `ptz.getCurrentProtocolCaps` reports `TourMax 8`. Not tested.
+- Some sections return `result: true` with a `null` table (e.g. `Ptz`, `PtzAutoMovement`, `IntelliTracker` on
+  the A22E): treat that as "not supported", not as an empty configuration.
 
 ## 9b. What they don't have
 
