@@ -27,10 +27,10 @@ Conclusions:
 - The reliable barrier is the **firewall**. DNS blocking is a useful second layer and a good **sensor**: the DNS
   query log tells you what the cameras are trying to do.
 
-> **Give the cameras a local time source before blocking the internet.** On our network, with the internet
-> cut and no reachable time server, the cameras kept **rebooting in a loop**. They have no battery-backed clock
-> (they boot in the year 2000) and their factory NTP server is `time.windows.com`. The fix that solved it:
-> the router answers **every** NTP request on the LAN, see [Redirect all NTP to the router](#redirect-all-ntp-to-the-router).
+> **Give the cameras a local time source before blocking the internet.** With the internet cut and no
+> reachable time server, the cameras end up **rebooting in a loop**. They have no battery-backed clock (they boot
+> in the year 2000) and their factory NTP server is `time.windows.com`. The robust solution is a router that
+> answers **every** NTP request on the LAN, see [Redirect all NTP to the router](#redirect-all-ntp-to-the-router).
 > Pointing the cameras at the router (`imou config set NTP Enable=true Address=ROUTER_IP`) is good too, but the
 > redirect also covers a freshly reset camera that still asks `time.windows.com`.
 
@@ -146,13 +146,17 @@ the block rule (NAT happens before filtering).
    upstream server as reference. A `RATE` (kiss-of-death) answer just means you queried too fast.
 
 Notes:
-- **Make sure the router itself is synchronized.** On ours, Services → Network Time → Status showed the pool as
-  "Unreach" and clients got stratum 12 with reference `127.0.0.1`: that is ntpd in **orphan mode** (12 is its
-  default) serving its own clock to the whole LAN. The cause was **the router's own DNS** (System → Settings →
-  General) pointing to a server that no longer existed, so ntpd could not resolve `*.opnsense.pool.ntp.org` and
-  sent nothing (a packet capture on WAN, port 123, showed zero packets). After fixing the DNS it synced to
-  stratum 2 servers within minutes. Set **orphan mode** explicitly (e.g. 10) so it keeps serving a consistent
-  time if the internet goes down.
+- **The router must be synchronized itself**, or the whole LAN gets a wrong time without noticing. Check
+  Services → Network Time → Status: there must be a peer marked as active (`*`) with a non-zero reach. The pool
+  entries (`.POOL.`) always show "Unreach/Pending"; they are just placeholders.
+- A router that is **not** synchronized still answers: ntpd falls back to **orphan mode** and serves its own
+  clock, by default with **stratum 12** and reference `127.0.0.1`. Clients accept it, so a client-side test with
+  stratum 12 means "the router is not synced". Set **orphan mode** explicitly (e.g. 10) so it keeps serving a
+  consistent time when the internet goes down.
+- ntpd needs the **router's own DNS** (System → Settings → General) to resolve `*.opnsense.pool.ntp.org`. If
+  that DNS does not answer, ntpd sends no request at all (a packet capture on WAN, port 123, stays empty). If the
+  router uses a local DNS server (AdGuard Home, Pi-hole), add a second, independent DNS server for the router
+  itself, so a DNS outage does not also stop the time.
 - The rule above is **IPv4 only**; NTP over IPv6 is not redirected (add an IPv6 equivalent if your LAN uses it).
 - Because of this rule, do **not** block `time.windows.com` in DNS for the cameras: they must be able to resolve
   it to send the request that the router then answers.
@@ -189,13 +193,13 @@ with no internet access. Both work, but you lose the log of what they try to do.
 4. **DNS query log**: cloud lookups appear as blocked about every 30 minutes; `time.windows.com` should be
    gone once NTP is local.
 
-## Pitfalls we ran into
+## Pitfalls
 
-- **A camera with cable and WiFi connected at the same time has two IPs and two MACs.** In our case one camera
-  leaked through its wired IP, which was not in the block list. Block **both** interfaces (the OUI alias does
-  this), or unplug the one you do not use.
-- **ARP flux**: that same camera answered ARP for its WiFi IP with its *wired* MAC. Filtering by a single
-  IP or a single MAC can miss traffic.
+- **A camera with cable and WiFi connected at the same time has two IPs and two MACs**, and it sends traffic to
+  the internet through either of them. Block **both** interfaces (the OUI alias does this), or unplug the one
+  you do not use.
+- **ARP flux**: such a camera may answer ARP for its WiFi IP with its *wired* MAC. Filtering by a single IP or a
+  single MAC can miss traffic.
 - **Factory IP `192.168.1.108`**: Dahua cameras put it on the interface that has no DHCP lease (e.g. an
   unplugged cable). It never appears on the network unless a camera was reset.
 - MAC aliases depend on the ARP table: a camera the firewall has not seen yet is not resolved. Keep the IPs in

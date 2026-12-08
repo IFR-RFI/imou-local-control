@@ -161,7 +161,7 @@ imou --serial NUMERO_DE_SERIE web
 Lessons learned:
 - **Enable NTP against a local server** (e.g. the router): the camera has no battery-backed clock and after a
   power cut it boots up in the year 2000. With internet blocked, the factory `time.windows.com` is useless,
-  and **with no reachable time server ours kept rebooting in a loop** (see `docs/BLOCKING.md`).
+  and **with no reachable time server they end up rebooting in a loop** (see `docs/BLOCKING.md`).
   `imou config set NTP Enable=true Address=192.168.0.1`
 - European daylight saving time: `imou config set Locales DSTEnable=true DSTStart.Month=3 DSTStart.Week=-1
   DSTStart.Day=0 DSTStart.Hour=2 DSTEnd.Month=10 DSTEnd.Week=-1 DSTEnd.Day=0 DSTEnd.Hour=3`

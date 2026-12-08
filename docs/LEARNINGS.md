@@ -81,7 +81,7 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
 - **They have no battery-backed clock**: after a reboot or power cut they start at **1-1-2000**.
 - From the factory they use `time.windows.com`; with internet blocked they **never sync**. Solution: NTP against a
   local server (the router usually works). With that, the time is corrected in under a minute after boot.
-- **With internet blocked and no reachable NTP server, ours kept rebooting in a loop.** A local time source is
+- **With internet blocked and no reachable NTP server, they end up rebooting in a loop.** A local time source is
   not optional once the internet is cut; the most robust option is a router that answers every NTP request on
   the LAN (port-forward redirect). See [`BLOCKING.md`](BLOCKING.md).
 - `global.setCurrentTime` expects the camera's **local** time, not UTC.
@@ -184,8 +184,8 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
   connect to **hard-coded IPs** without any DNS lookup (TCP 15301, UDP 8802, TCP 80). The factory NTP server is
   `time.windows.com` (every 10 min until NTP is pointed at a local server). Only a firewall rule stops all of it:
   see [`BLOCKING.md`](BLOCKING.md).
-- A camera with cable and WiFi both connected uses both interfaces, each with its own MAC; one of ours leaked
-  through the wired one because only the WiFi IP was blocked.
+- A camera with cable and WiFi both connected uses both interfaces, each with its own MAC, and can reach the
+  internet through either: block both (see [`BLOCKING.md`](BLOCKING.md)).
 
 ## 11. Firmware
 
