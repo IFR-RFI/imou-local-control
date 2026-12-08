@@ -10,6 +10,13 @@ the cloud and without internet.
 > hand. The code (`imoulocal`) is a **reference implementation** that shows the documented behaviour works; the
 > web interface is just a convenient extra built on top of it.
 
+## Related project
+
+**[imou-cloud-block](https://github.com/IFR-RFI/imou-cloud-block)** covers the network side: these cameras keep
+contacting the vendor's cloud even with the cloud turned off (some of it to hard-coded IPs, bypassing DNS). That
+guide explains what they try to reach and how to block it with DNS (AdGuard Home) and the firewall (OPNsense,
+nftables). This repository configures the cameras; that one makes sure they stay off the internet.
+
 ## Where to start
 
 1. **[`docs/LEARNINGS.md`](docs/LEARNINGS.md)** — everything learned, in one place and in plain language:
