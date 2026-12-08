@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Emula una cámara Imou SIN inicializar para que ConfigTool la inicialice,
-y descifra lo que ConfigTool envía (DevInit.account / DevInit.access).
+"""Emulates an UNINITIALIZED Imou camera so ConfigTool can initialize it,
+and decrypts what ConfigTool sends (DevInit.account / DevInit.access).
 
-Usa SOLO una contraseña de prueba. Todo queda en fake_cam.log.
-Uso: python3 fake_cam.py [segundos]
+Use ONLY a test password. Everything is logged to fake_cam.log.
+Usage: python3 fake_cam.py [seconds]
 """
 import base64, json, os, select, socket, struct, sys, time
 from cryptography.hazmat.primitives import serialization
@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(HERE, "..", "local", "fake_cam.log")
 KEYF = os.path.join(HERE, "..", "local", "fake_cam_key.pem")
 GROUP, PORT = "239.255.255.251", 37810
-FAKE_MAC = "02:00:5a:00:00:01"       # MAC localmente administrada, no existe en tu red
+FAKE_MAC = "02:00:5a:00:00:01"       # locally administered MAC, does not exist on your network
 FAKE_SN = "FAKE0TEST000001"
 
 
@@ -58,15 +58,15 @@ def log(*a):
 
 
 def dhip(obj):
-    body = json.dumps(obj, separators=(",", ":")).encode() + b"\x00"  # la cámara real termina en NUL
+    body = json.dumps(obj, separators=(",", ":")).encode() + b"\x00"  # the real camera ends with NUL
     return b"\x20\x00\x00\x00DHIP" + b"\x00" * 8 + struct.pack("<II", len(body), 0) * 2 + body
 
 
 def reply(s, addr, obj):
     pkt = dhip(obj)
-    s.sendto(pkt, addr)                  # unicast al que pregunta
-    s.sendto(pkt, (GROUP, PORT))         # y multicast, como la cámara real
-    log("  >> respuesta", json.dumps(obj)[:300])
+    s.sendto(pkt, addr)                  # unicast to the requester
+    s.sendto(pkt, (GROUP, PORT))         # and multicast, like the real camera
+    log("  >> response", json.dumps(obj)[:300])
 
 
 def decrypt(p):
@@ -102,7 +102,7 @@ def main():
                  struct.pack("4s4s", socket.inet_aton(GROUP), socket.inet_aton("0.0.0.0")))
     s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
     s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 0)
-    log(f"Cámara falsa en {MY_IP}, MAC {FAKE_MAC}, SN {FAKE_SN}. Esperando ConfigTool...")
+    log(f"Fake camera at {MY_IP}, MAC {FAKE_MAC}, SN {FAKE_SN}. Waiting for ConfigTool...")
     end = time.time() + DUR
     while time.time() < end:
         r, _, _ = select.select([s], [], [], 1)
@@ -120,7 +120,7 @@ def main():
             continue
         m, p, mac = j.get("method"), j.get("params") or {}, j.get("mac", "")
         if m == "DHDiscover.search":
-            log(f"<< búsqueda desde {addr[0]}:{addr[1]}")
+            log(f"<< discovery from {addr[0]}:{addr[1]}")
             devinfo["Init"] = 1158 if initialized else 1157
             reply(s, addr, {"mac": FAKE_MAC, "method": "client.notifyDevInfo",
                             "params": {"deviceInfo": devinfo}})
@@ -135,14 +135,14 @@ def main():
                                        "pub": PUB_STR, "cipher": ["AES"]}})
         elif m in ("DevInit.account", "DevInit.access") or "content" in p:
             dec = decrypt(p)
-            log("   *** DESCIFRADO", m, json.dumps(dec, ensure_ascii=False))
+            log("   *** DECRYPTED", m, json.dumps(dec, ensure_ascii=False))
             if m == "DevInit.account":
                 initialized = True
-            # Respuesta real observada en una IPC-F42-D: client.notifyDevInit {"result": true}
+            # Real response observed on an IPC-F42-D: client.notifyDevInit {"result": true}
             reply(s, addr, {"mac": FAKE_MAC, "method": "client.notifyDevInit" if m == "DevInit.account" else "client.notifyDevAccess",
                             "params": {"result": True}})
         else:
-            log("   (método no manejado)")
+            log("   (method not handled)")
 
 
 if __name__ == "__main__":

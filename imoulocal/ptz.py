@@ -1,13 +1,14 @@
-"""Control PTZ (girar, inclinar, zoom, posiciones guardadas) con dos vías:
+"""PTZ control (pan, tilt, zoom, saved presets) with two routes:
 
-* **Dahua** (DVRIP, `ptz.*`): la que usa la app; tiene presets. Métodos tomados de la librería ipcmanview
-  (`ptz.factory.instance`, `ptz.start`/`ptz.stop` con `code`+`arg1..4`, `ptz.getPresets`, `ptz.getStatus`)
-  y códigos de la API HTTP de Dahua (`ptz.cgi`). **Sin probar**: ninguna de las cámaras usadas en la
-  investigación es motorizada y ninguna expone `ptz` por DVRIP.
-* **ONVIF** (`/onvif/ptz_service`): estándar. Formato validado contra cámaras fijas (exponen un nodo PTZ
-  sin motor); en foros hay Imou PTZ que se mueven con `ContinuousMove`, aunque sus presets ONVIF no funcionan.
+* **Dahua** (DVRIP, `ptz.*`): the one the app uses; it has presets. Methods taken from the ipcmanview library
+  (`ptz.factory.instance`, `ptz.start`/`ptz.stop` with `code`+`arg1..4`, `ptz.getPresets`, `ptz.getStatus`)
+  and codes from the Dahua HTTP API (`ptz.cgi`). **Untested**: none of the cameras used in the
+  investigation is motorized and none exposes `ptz` over DVRIP.
+* **ONVIF** (`/onvif/ptz_service`): standard. Format validated against fixed cameras (they expose a PTZ node
+  without a motor); forums report Imou PTZ cameras that move with `ContinuousMove`, although their ONVIF
+  presets do not work.
 
-`PTZ(host, user, password).open()` elige Dahua si la cámara anuncia `ptz.listMethod`; si no, ONVIF.
+`PTZ(host, user, password).open()` picks Dahua if the camera announces `ptz.listMethod`; otherwise ONVIF.
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import time
 
 from . import dvrip, onvif
 
-# Dirección → (código Dahua, signo pan, signo tilt, signo zoom)
+# Direction → (Dahua code, pan sign, tilt sign, zoom sign)
 DIRECTIONS = {
     "up": ("Up", 0, 1, 0), "down": ("Down", 0, -1, 0),
     "left": ("Left", -1, 0, 0), "right": ("Right", 1, 0, 0),
@@ -37,7 +38,7 @@ class PTZ:
         self._obj = None
         self._token = None
 
-    # -- conexión
+    # -- connection
     def open(self):
         if self.via in ("auto", "dahua"):
             c = dvrip.Client(self.host, self.user, self.password)
@@ -55,7 +56,7 @@ class PTZ:
                     return self
             c.close()
             if self.via == "dahua":
-                raise PTZError("la cámara no expone el servicio 'ptz' por DVRIP")
+                raise PTZError("the camera does not expose the 'ptz' service over DVRIP")
         self._token = onvif.profile_token(self.host, self.user, self.password)
         self.backend = "onvif"
         return self
@@ -76,15 +77,15 @@ class PTZ:
             raise PTZError(f"{method}: {r.get('error')}")
         return r.get("params") or {}
 
-    # -- órdenes
+    # -- commands
     def move(self, direction: str, speed: float = 0.5, seconds: float = 0.5):
-        """Mueve en una dirección durante `seconds` y para. speed 0..1."""
+        """Moves in one direction for `seconds`, then stops. speed 0..1."""
         if direction not in DIRECTIONS:
-            raise PTZError(f"dirección desconocida: {direction} (válidas: {', '.join(DIRECTIONS)})")
+            raise PTZError(f"unknown direction: {direction} (valid: {', '.join(DIRECTIONS)})")
         code, px, ty, zm = DIRECTIONS[direction]
         speed = max(0.05, min(1.0, speed))
         if self.backend == "dahua":
-            step = max(1, min(8, round(speed * 8)))  # Dahua: velocidad 1-8 en arg2
+            step = max(1, min(8, round(speed * 8)))  # Dahua: speed 1-8 in arg2
             p = {"code": code, "arg1": 0, "arg2": step, "arg3": 0, "arg4": 0}
             self._dahua("ptz.start", p)
             time.sleep(seconds)
@@ -106,14 +107,14 @@ class PTZ:
     def presets(self) -> list[dict]:
         if self.backend == "dahua":
             if self.has("getPresets"):
-                return [{"id": p.get("Index"), "nombre": p.get("Name", "")}
+                return [{"id": p.get("Index"), "name": p.get("Name", "")}
                         for p in self._dahua("ptz.getPresets").get("presets", [])]
-            # IPC-A22E: sin getPresets; las posiciones están en la configuración PtzPreset
+            # IPC-A22E: no getPresets; the positions are in the PtzPreset configuration
             r = self._client.call("configManager.getConfig", {"name": "PtzPreset"})
             table = (r.get("params") or {}).get("table") if r.get("result") else None
-            return [{"id": i + 1, "nombre": p.get("Name", ""), "posición": p.get("Position")}
+            return [{"id": i + 1, "name": p.get("Name", ""), "position": p.get("Position")}
                     for i, p in enumerate(table or []) if p.get("Enable")]
-        return [{"id": p["token"], "nombre": p["nombre"]}
+        return [{"id": p["token"], "name": p["name"]}
                 for p in onvif.ptz_presets(self.host, self.user, self.password, self._token)]
 
     def goto(self, preset):
@@ -123,7 +124,7 @@ class PTZ:
             onvif.ptz_goto_preset(self.host, self.user, self.password, preset, self._token)
 
     def save(self, preset, name: str = ""):
-        """Guarda la posición actual como preset (Dahua: número; ONVIF: nombre)."""
+        """Saves the current position as a preset (Dahua: number; ONVIF: name)."""
         if self.backend == "dahua":
             self._dahua("ptz.start", {"code": "SetPreset", "arg1": 0, "arg2": int(preset), "arg3": 0, "arg4": 0})
             return preset
@@ -132,30 +133,30 @@ class PTZ:
     def status(self) -> dict:
         if self.backend == "dahua":
             if not self.has("getStatus"):
-                raise PTZError("esta cámara no informa de su posición (no tiene ptz.getStatus)")
+                raise PTZError("this camera does not report its position (no ptz.getStatus)")
             st = self._dahua("ptz.getStatus").get("status", {})
-            try:  # "1771,0,0" → décimas de grado
+            try:  # "1771,0,0" → tenths of a degree
                 pan, tilt, zoom = (int(x) for x in str(st.get("Position", "")).split(","))
-                st["grados"] = {"giro": pan / 10, "inclinación": tilt / 10, "zoom": zoom}
+                st["degrees"] = {"pan": pan / 10, "tilt": tilt / 10, "zoom": zoom}
             except ValueError:
                 pass
             return st
 
     def goto_position(self, pan_deg: float, tilt_deg: float = 0.0):
-        """Ir a una posición exacta (grados). Dahua ptz.moveAbsolutely usa coordenadas normalizadas: medido en
-        una IPC-A43, giro x = 1 - décimas/1800 (de -1 a 1). La inclinación se supone igual (sin verificar)."""
+        """Goes to an exact position (degrees). Dahua ptz.moveAbsolutely uses normalized coordinates: measured on
+        an IPC-A43, pan x = 1 - tenths/1800 (from -1 to 1). Tilt is assumed to be the same (unverified)."""
         if not self.has("moveAbsolutely"):
-            raise PTZError("esta cámara no admite posiciones absolutas")
+            raise PTZError("this camera does not support absolute positions")
         x = 1 - (pan_deg * 10) / 1800
-        x = ((x + 1) % 2) - 1  # al rango -1..1
+        x = ((x + 1) % 2) - 1  # to the -1..1 range
         y = max(-1.0, min(1.0, tilt_deg * 10 / 1800))
         self._dahua("ptz.moveAbsolutely", {"position": [x, y, 0], "speed": [1, 1, 1]})
         return onvif.ptz_status(self.host, self.user, self.password, self._token)
 
     def info(self) -> dict:
-        d = {"vía": self.backend}
+        d = {"via": self.backend}
         if self.backend == "dahua":
-            d["métodos"] = [m.split(".", 1)[1] for m in self.methods]
+            d["methods"] = [m.split(".", 1)[1] for m in self.methods]
         else:
             d.update(onvif.ptz_info(self.host, self.user, self.password))
         return d

@@ -1,9 +1,9 @@
-"""Grabación RTSP en Python puro, sin ffmpeg: RTSP/TCP + RTP → MPEG-TS (vídeo + audio).
+"""RTSP recording in pure Python, no ffmpeg: RTSP/TCP + RTP → MPEG-TS (video + audio).
 
-Las cámaras Imou envían H.265 (principal) o H.264 (secundario) y audio AAC (MPEG4-GENERIC, AAC-hbr).
-El resultado es un .ts estándar que abren VLC, mpv, navegadores con hls.js, ffmpeg, etc.
+Imou cameras send H.265 (main) or H.264 (sub) video and AAC audio (MPEG4-GENERIC, AAC-hbr).
+The result is a standard .ts file that VLC, mpv, browsers with hls.js, ffmpeg, etc. can open.
 
-Uso:
+Usage:
     with Session(url, user, password) as s:
         s.record("clip.ts", seconds=30)
 """
@@ -27,7 +27,7 @@ class Track:
     clock: int
     control: str
     fmtp: dict = field(default_factory=dict)
-    channel: int = -1         # canal interleaved RTP
+    channel: int = -1         # RTP interleaved channel
     rtptime0: int | None = None
 
 
@@ -62,7 +62,7 @@ class Session:
     def __init__(self, url: str, user: str, password: str, timeout: float = 15):
         m = re.match(r"rtsp://(?:[^@/]*@)?([^/:]+)(?::(\d+))?(/.*)", url)
         if not m:
-            raise ValueError(f"URL RTSP no válida: {url}")
+            raise ValueError(f"invalid RTSP URL: {url}")
         self.host, self.port = m.group(1), int(m.group(2) or 554)
         self.url = f"rtsp://{self.host}:{self.port}{m.group(3)}"
         self.user, self.password, self.timeout = user, password, timeout
@@ -85,7 +85,7 @@ class Session:
             pass
         self.sock.close()
 
-    # -- petición/respuesta
+    # -- request/response
     def _auth(self, method: str, uri: str) -> str:
         if not self.nonce:
             return ""
@@ -112,17 +112,17 @@ class Session:
             if code != 200:
                 raise RTSPError(f"{method} → {code}")
             return code, head, body
-        raise RTSPError(f"{method} → 401 (¿contraseña?)")
+        raise RTSPError(f"{method} → 401 (wrong password?)")
 
     def _fill(self, n: int):
         while len(self.buf) < n:
             chunk = self.sock.recv(65536)
             if not chunk:
-                raise EOFError("la cámara cerró la conexión")
+                raise EOFError("the camera closed the connection")
             self.buf += chunk
 
     def _read_response(self):
-        """Lee una respuesta RTSP, descartando paquetes RTP interleaved que lleguen antes."""
+        """Reads an RTSP response, discarding any interleaved RTP packets that arrive first."""
         while True:
             self._fill(1)
             if self.buf[:1] == b"$":
@@ -143,13 +143,13 @@ class Session:
 
     # -- secuencia
     def open(self, audio: bool = True):
-        """DESCRIBE + SETUP (TCP interleaved) + PLAY. La cámara ignora 'Scale' y con 'Speed' deja de
-        enviar: las grabaciones de la SD llegan siempre a velocidad real."""
+        """DESCRIBE + SETUP (TCP interleaved) + PLAY. The camera ignores 'Scale' and stops sending
+        with 'Speed': SD recordings always arrive at real-time speed."""
         _, head, sdp = self._send("DESCRIBE", self.url, "Accept: application/sdp\r\n")
         base = (re.search(r"(?i)\nContent-Base:\s*(\S+)", head) or [None, self.url])[1].rstrip("/")
         self.tracks = [t for t in parse_sdp(sdp) if t.kind == "video" or (audio and t.kind == "audio")]
         if not any(t.kind == "video" for t in self.tracks):
-            raise RTSPError("el stream no tiene vídeo")
+            raise RTSPError("the stream has no video")
         for i, t in enumerate(self.tracks):
             uri = t.control if t.control.startswith("rtsp://") else f"{base}/{t.control}"
             t.channel = 2 * i
@@ -158,7 +158,7 @@ class Session:
                 self.session_id = re.search(r"(?i)\nSession:\s*([^;\r\n]+)", head).group(1).strip()
         _, head, _ = self._send("PLAY", self.url, "Range: npt=0.000-\r\n")
         info = re.search(r"(?i)\nRTP-Info:\s*(.+)", head)
-        if info:  # rtptime de cada pista para el mismo instante → sincronía audio/vídeo
+        if info:  # rtptime of each track for the same instant → audio/video sync
             for part in info.group(1).split(","):
                 rt = re.search(r"rtptime=(\d+)", part)
                 for t in self.tracks:
@@ -167,7 +167,7 @@ class Session:
         return self.tracks
 
     def packets(self):
-        """Genera (track, paquete RTP) indefinidamente. Responde a los keepalive cada 30 s."""
+        """Yields (track, RTP packet) indefinitely. Answers keepalives every 30 s."""
         by_ch = {t.channel: t for t in self.tracks}
         last_ka = time.time()
         while True:
@@ -175,7 +175,7 @@ class Session:
                 self._send("GET_PARAMETER", self.url, wait=False)
                 last_ka = time.time()
             self._fill(1)
-            if self.buf[:1] != b"$":  # respuesta RTSP (keepalive) o fin de reproducción
+            if self.buf[:1] != b"$":  # RTSP response (keepalive) or end of playback
                 code, head, _ = self._read_response()
                 continue
             self._fill(4)
@@ -187,7 +187,8 @@ class Session:
 
     def record(self, out_path: str, seconds: float | None = None, audio: bool = True,
                progress=None) -> dict:
-        """Graba a MPEG-TS hasta `seconds` (o hasta que la cámara cierre, p. ej. fin de un archivo)."""
+        """Records to MPEG-TS until `seconds` have passed (or until the camera closes the stream,
+        e.g. at the end of a file)."""
         self.open(audio=audio)
         v = next(t for t in self.tracks if t.kind == "video")
         a = next((t for t in self.tracks if t.kind == "audio" and t.codec == "MPEG4-GENERIC"), None)
@@ -205,23 +206,23 @@ class Session:
                     rtp_ts = struct.unpack(">I", pkt[4:8])[0]
                     ref = track.rtptime0 if track.rtptime0 is not None else base.setdefault(id(track), rtp_ts)
                     pts = ((rtp_ts - ref) & 0xFFFFFFFF) * 90000 // track.clock
-                    if pts > 0x7FFFFFFF * 90000 // track.clock:  # paquete anterior a la referencia
+                    if pts > 0x7FFFFFFF * 90000 // track.clock:  # packet before the reference
                         pts = 0
                     if track is v:
                         au = vdep.push(pkt)
                         if au:
                             key, data = au
-                            ts.write_video(data, pts + 9000, key)  # +100 ms de margen para el decodificador
+                            ts.write_video(data, pts + 9000, key)  # +100 ms margin for the decoder
                             stats["video_frames"] += 1
                             if progress:
                                 progress(stats)
                     elif adep:
-                        # un paquete puede traer varias tramas AAC; cada una dura 1024 muestras
+                        # one packet may carry several AAC frames; each lasts 1024 samples
                         for k, frame in enumerate(adep.push(pkt)):
                             ts.write_audio(frame, pts + 9000 + k * 1024 * 90000 // track.clock)
                             stats["audio_frames"] += 1
             except (EOFError, TimeoutError, socket.timeout):
-                # Al acabar un archivo/intervalo de la SD la cámara deja de enviar sin cerrar la conexión.
+                # When an SD file/interval ends, the camera stops sending without closing the connection.
                 if not stats["video_frames"]:
                     raise
             stats["bytes"] = f.tell()
@@ -231,7 +232,7 @@ class Session:
 # ------------------------------------------------------------ RTP → ES ----
 
 class VideoDepacketizer:
-    """RTP H.264 (RFC 6184) / H.265 (RFC 7798) → unidades de acceso en formato Annex B."""
+    """RTP H.264 (RFC 6184) / H.265 (RFC 7798) → access units in Annex B format."""
 
     def __init__(self, track: Track):
         self.h265 = track.codec == "H265"
@@ -245,7 +246,7 @@ class VideoDepacketizer:
                 self.params += b"\x00\x00\x00\x01" + base64.b64decode(p)
         self.nals: list[bytes] = []
         self.fu = bytearray()
-        self.started = False  # no emitir nada hasta el primer fotograma clave
+        self.started = False  # don't emit anything until the first keyframe
 
     def _is_key(self, nal: bytes) -> bool:
         if self.h265:
@@ -260,7 +261,7 @@ class VideoDepacketizer:
     def push(self, pkt: bytes):
         cc, marker = pkt[0] & 0x0F, pkt[1] & 0x80
         off = 12 + 4 * cc
-        if pkt[0] & 0x10:  # extensión
+        if pkt[0] & 0x10:  # extension
             off += 4 + 4 * struct.unpack(">H", pkt[off + 2:off + 4])[0]
         end = len(pkt) - (pkt[-1] if pkt[0] & 0x20 else 0)
         p = pkt[off:end]
@@ -310,7 +311,7 @@ class VideoDepacketizer:
 
 
 class AACDepacketizer:
-    """RTP MPEG4-GENERIC AAC-hbr (RFC 3640) → tramas ADTS."""
+    """RTP MPEG4-GENERIC AAC-hbr (RFC 3640) → ADTS frames."""
 
     RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
 
@@ -367,17 +368,17 @@ class TSMuxer:
         self.frames = 0
 
     def _packet(self, pid: int, payload: bytes, start: bool, pcr: int | None = None):
-        """Escribe un payload (PES o sección) troceado en paquetes TS de 188 bytes."""
+        """Writes a payload (PES or section) split into 188-byte TS packets."""
         first = True
         while first or payload:
-            fields = b""  # contenido del campo de adaptación (sin el byte de longitud)
+            fields = b""  # adaptation field content (without the length byte)
             if first and pcr is not None:
                 base = pcr & ((1 << 33) - 1)
                 fields = b"\x10" + struct.pack(">IH", base >> 1, ((base & 1) << 15) | 0x7E00)
             room = 184 - (1 + len(fields) if fields else 0)
             chunk, payload = payload[:room], payload[room:]
             if fields or len(chunk) < 184:
-                alen = 183 - len(chunk)  # longitud del campo de adaptación
+                alen = 183 - len(chunk)  # adaptation field length
                 if alen > 0 and not fields:
                     fields = b"\x00"
                 adapt = bytes([alen]) + (fields + b"\xff" * (alen - len(fields)) if alen else b"")

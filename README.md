@@ -79,29 +79,28 @@ goal of the project**, just a convenient way to check that the documentation is 
 
 | All cameras | PTZ |
 |---|---|
-| ![Status of all cameras](docs/img/todas.png) | ![PTZ control](docs/img/ptz.png) |
+| ![Status of all cameras](docs/img/all-cameras.png) | ![PTZ control](docs/img/ptz.png) |
 | **Image and video** | **Recording** |
-| ![Image and video](docs/img/imagen.png) | ![Recording](docs/img/grabacion.png) |
+| ![Image and video](docs/img/image-video.png) | ![Recording](docs/img/recording.png) |
 | **Detection zones** | **Light and siren on detection** |
-| ![Detection zones](docs/img/zonas.png) | ![Light and siren](docs/img/luz.png) |
+| ![Detection zones](docs/img/motion-zones.png) | ![Light and siren](docs/img/light-siren.png) |
 
 ## The reference implementation: what `imoulocal` does
 
-The CLI and web UI messages are currently in Spanish.
 
 | Task | Command |
 |---|---|
 | Find cameras on the network | `imou discover` |
 | Set the password on a freshly reset camera | `imou init MAC` |
-| Local web interface: status of **all** cameras, live view, PTZ, recordings, editor and **Settings** ("Ajustes"): quick settings, image and video, recording (mode, schedule, H.265+), sound (detection, volume), maintenance and alerts, FTP upload, email, light and siren, advanced image, security (IP list, encryption), privacy masks, zones | `imou web` (all cameras, with a selector; looks for new cameras every 5 min) or `imou --host IP web` → http://127.0.0.1:8080 |
+| Local web interface: status of **all** cameras, live view, PTZ, recordings, editor and **Settings**: quick settings, image and video, recording (mode, schedule, H.265+), sound (detection, volume), maintenance and alerts, FTP upload, email, light and siren, advanced image, security (IP list, encryption), privacy masks, zones | `imou web` (all cameras, with a selector; looks for new cameras every 5 min) or `imou --host IP web` → http://127.0.0.1:8080 |
 | Device summary | `imou --host IP info` |
 | Connect to a WiFi network / scan networks | `imou --host IP wifi scan` · `wifi set SSID` · `wifi status` |
 | Read / change any configuration (with automatic backup) | `imou --host IP config get NTP` · `config set NTP TimeZone=1` |
 | Full configuration backup | `imou --host IP config backup` |
 | Time | `imou --host IP time get` · `time sync` (applies the camera's daylight saving time) |
 | Check all cameras (time, SD, cloud, NTP…) | `imou health` (remembers the cameras it has seen and warns if one is missing; exit code 1 on problems, suitable for cron) |
-| Receive recordings over FTP on this PC (**does not work on the tested Imou models**: they refuse to save the FTP configuration) | `imou ftpserver copias/ --allow 192.168.1.0/24` + web → Settings → FTP upload ("Ajustes → Subida FTP") |
-| Receive alert emails (with snapshot) on this PC (**the tested Imou models never actually send them**) | `imou smtpserver avisos/ --allow 192.168.1.0/24` + web → Settings → Email ("Ajustes → Correo") |
+| Receive recordings over FTP on this PC (**does not work on the tested Imou models**: they refuse to save the FTP configuration) | `imou ftpserver copies/ --allow 192.168.1.0/24` + web → Settings → FTP upload |
+| Receive alert emails (with snapshot) on this PC (**the tested Imou models never actually send them**) | `imou smtpserver avisos/ --allow 192.168.1.0/24` + web → Settings → Email |
 | Frigate (NVR with local person detection) | `imou frigate -o frigate.yml` (not tested with a real Frigate) |
 | Run watch/health/download automatically | `imou schedule` (prepares systemd/cron; installs nothing) |
 | Timelapse | `imou timelapse fotos/ --every 300` |
@@ -111,10 +110,10 @@ The CLI and web UI messages are currently in Spanish.
 | RTSP URLs (live, playback, SD file) | `imou --host IP url live --check` |
 | JPEG snapshot | `imou --host IP snapshot foto.jpg` (640×480) · `--full` (2560×1440, needs PyAV/ffmpeg) |
 | Save video with audio (without ffmpeg) | `imou --host IP record clip.ts --seconds 30` · `--path RUTA_SD` · `--start … --end …` |
-| Copy recordings from the SD card (nightly backup) | `imou download copias/` (all cameras; skips those already copied) |
+| Copy recordings from the SD card (nightly backup) | `imou download copies/` (all cameras; skips those already copied) |
 | Live events (motion…) | `imou --host IP events` |
 | PTZ: pan, tilt, zoom, saved positions | `imou --host IP ptz info` · `ptz move left --seconds 1` · `ptz pos 177.1,0` (degrees) · `ptz presets` · `ptz goto 1` · "PTZ" page in the web UI (tested on IPC-A43 and IPC-A22E) |
-| Watch all cameras: snapshot + log on person detection | `imou watch alertas/` · `--codes SmartMotionHuman,VideoMotion` |
+| Watch all cameras: snapshot + log on person detection | `imou watch alerts/` · `--codes SmartMotionHuman,VideoMotion` |
 | Remove the Imou logo and show the location | `imou --host IP osd --name "Terraza"` · `osd` (view) · `osd --logo on` · `osd --time off` |
 | Imou cloud status / disable it | `imou --host IP cloud status` · `cloud off` |
 | ONVIF | `imou --host IP onvif info` · `onvif profiles` |

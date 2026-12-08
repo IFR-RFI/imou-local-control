@@ -1,5 +1,5 @@
-"""Ejecuta tests/test_offline.py sin pytest instalado (mini-sustituto de raises/parametrize/monkeypatch).
-Uso: python3 tests/run_without_pytest.py      (si tienes pytest:  python3 -m pytest tests)"""
+"""Runs tests/test_offline.py without pytest installed (minimal stand-in for raises/parametrize/monkeypatch).
+Usage: python3 tests/run_without_pytest.py      (if you have pytest:  python3 -m pytest tests)"""
 import contextlib, inspect, os, sys, traceback, types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +17,7 @@ def raises(exc):
     except exc as e:
         info.value = e
         return
-    raise AssertionError(f"no se lanzó {exc.__name__}")
+    raise AssertionError(f"{exc.__name__} was not raised")
 
 
 def parametrize(names, values):
@@ -54,8 +54,8 @@ for name, fn in inspect.getmembers(t, inspect.isfunction):
         try:
             fn(*args); ok += 1
         except Exception:
-            fail += 1; print("FALLO", name, case); traceback.print_exc()
+            fail += 1; print("FAILED", name, case); traceback.print_exc()
         finally:
             mp.undo()
-print(f"{ok} OK, {fail} fallos")
+print(f"{ok} OK, {fail} failed")
 sys.exit(1 if fail else 0)

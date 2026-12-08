@@ -1,8 +1,8 @@
-"""Formularios declarativos para la web: cada campo dice en qué sección/ruta de configuración vive, su tipo y
-qué valores admite. `render` dibuja el formulario con los valores actuales; `apply` valida y aplica lo enviado.
+"""Declarative forms for the web: each field says in which section/path of the configuration it lives, its type and
+which values it accepts. `render` draws the form with the current values; `apply` validates and applies what was sent.
 
-Rutas: "0.Enable", "RTP.*.Enable" ("*" = todos los elementos de una lista o claves de un objeto;
-al leer se muestra el primero, al escribir se cambian todos).
+Paths: "0.Enable", "RTP.*.Enable" ("*" = all elements of a list or keys of an object;
+when reading, the first one is shown; when writing, all of them are changed).
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import re
 
 esc = html.escape
 
-# ---------------------------------------------------------------- rutas ----
+# ---------------------------------------------------------------- paths ----
 
 
 def _walk(obj, parts):
@@ -47,7 +47,7 @@ def set_path(table, path, value):
         raise KeyError(path)
 
 
-# ---------------------------------------------------------------- campos ----
+# ---------------------------------------------------------------- fields ----
 
 class Field:
     """kind: bool | int | choice | str | password | recsched | iplist | emaillist"""
@@ -69,14 +69,14 @@ class Field:
         if k == "choice":
             opts = list(self.choices)
             if value not in [o[0] for o in opts]:
-                opts.append((value, f"{value} (actual)"))
+                opts.append((value, f"{value} (current)"))
             return (f'<select name="{name}">' + "".join(
                 f'<option value="{esc(json.dumps(v))}"{" selected" if v == value else ""}>{esc(str(lab))}</option>'
                 for v, lab in opts) + "</select>")
         if k == "str":
             return f'<input name="{name}" value="{esc(str(value))}" maxlength="{self.maxlen}">'
         if k == "password":
-            return (f'<input type="password" name="{name}" value="" placeholder="(sin cambiar)" '
+            return (f'<input type="password" name="{name}" value="" placeholder="(unchanged)" '
                     f'autocomplete="new-password" maxlength="{self.maxlen}">')
         if k == "emaillist":
             return (f'<textarea name="{name}" style="height:4rem;width:22rem">{esc(chr(10).join(value))}'
@@ -90,7 +90,7 @@ class Field:
                 for v, lab in RECSCHED_CHOICES if v != "custom" or value == "custom") + "</select>")
         raise ValueError(k)
 
-    # -- lectura / escritura
+    # -- read / write
     def read(self, tables):
         t = tables[self.section]
         if self.kind == "recsched":
@@ -106,33 +106,33 @@ class Field:
         if k == "int":
             v = int(raw)
             if not self.lo <= v <= self.hi:
-                raise ValueError(f"{self.label}: fuera de {self.lo}-{self.hi}")
+                raise ValueError(f"{self.label}: out of range {self.lo}-{self.hi}")
             return v
         if k == "choice":
             v = json.loads(raw)
             if v not in [o[0] for o in self.choices]:
-                raise ValueError(f"{self.label}: valor no válido")
+                raise ValueError(f"{self.label}: invalid value")
             return v
         if k in ("str", "password"):
             if len(raw) > self.maxlen or (self.pattern and raw and not re.fullmatch(self.pattern, raw)):
-                raise ValueError(f"{self.label}: valor no válido")
+                raise ValueError(f"{self.label}: invalid value")
             return raw
         if k == "iplist":
             ips = [x.strip() for x in re.split(r"[\s,;]+", raw) if x.strip()]
             for ip in ips:
-                ipaddress.ip_network(ip, strict=False)  # admite IP o red; lanza ValueError si no vale
+                ipaddress.ip_network(ip, strict=False)  # accepts an IP or a network; raises ValueError if invalid
             return ips
         if k == "emaillist":
             mails = [x.strip() for x in re.split(r"[\s,;]+", raw) if x.strip()]
             for m in mails:
                 if not re.fullmatch(r"[^@\s]+@[^@\s]+", m) or len(m) > 64:
-                    raise ValueError(f"{self.label}: dirección no válida: {m}")
+                    raise ValueError(f"{self.label}: invalid address: {m}")
             if len(mails) > 5:
-                raise ValueError(f"{self.label}: como mucho 5")
+                raise ValueError(f"{self.label}: at most 5")
             return mails
         if k == "recsched":
             if raw not in [v for v, _ in RECSCHED_CHOICES]:
-                raise ValueError(f"{self.label}: valor no válido")
+                raise ValueError(f"{self.label}: invalid value")
             return raw
         raise ValueError(k)
 
@@ -152,13 +152,13 @@ class Field:
             set_path(t, self.path, value)
 
 
-# ------------------------------------------------- horario de grabación ----
-# Record[0].TimeSection: 8 días (domingo..sábado + festivos) × 6 franjas "MÁSCARA HH:MM:SS-HH:MM:SS".
-# Máscara: bit 0 continua, bit 1 detección, bit 2 alarma; los mismos +16 para el flujo secundario.
+# ------------------------------------------------- recording schedule ----
+# Record[0].TimeSection: 8 days (Sunday..Saturday + holidays) × 6 slots "MASK HH:MM:SS-HH:MM:SS".
+# Mask: bit 0 continuous, bit 1 detection, bit 2 alarm; the same +16 for the secondary stream.
 
-RECSCHED_CHOICES = [("motion", "Solo al detectar (movimiento/alarma)"),
-                    ("continuous", "Continua todo el día (+ marcas de detección)"),
-                    ("custom", "Horario personalizado (no se toca)")]
+RECSCHED_CHOICES = [("motion", "Only on motion detection (movement/alarm)"),
+                    ("continuous", "Continuous all day (+ detection marks)"),
+                    ("custom", "Custom schedule (left untouched)")]
 _MASK = {"motion": 0x6 | 0x6 << 16, "continuous": 0x7 | 0x7 << 16}
 
 
@@ -185,190 +185,193 @@ def recsched_write(table, value):
         ts[i] = [f"{m} 00:00:00-23:59:59"] + ["0 00:00:00-23:59:59"] * (len(ts[i]) - 1)
 
 
-# --------------------------------------------------------------- páginas ----
+# ----------------------------------------------------------------- pages ----
 
-DAYS = [(-1, "Nunca"), (7, "Todos los días"), (0, "Domingo"), (1, "Lunes"), (2, "Martes"), (3, "Miércoles"),
-        (4, "Jueves"), (5, "Viernes"), (6, "Sábado")]
+DAYS = [(-1, "Never"), (7, "Every day"), (0, "Sunday"), (1, "Monday"), (2, "Tuesday"), (3, "Wednesday"),
+        (4, "Thursday"), (5, "Friday"), (6, "Saturday")]
 
 FORMS = {
     "recording": {
-        "title": "Grabación",
+        "title": "Recording",
         "groups": [
-            ("Qué y cuándo graba", [
-                Field("Grabación", "RecordMode", "0.Mode", "choice",
-                      choices=[(0, "Según horario (normal)"), (1, "Siempre (manual)"), (2, "Desactivada")]),
-                Field("Horario", "Record", "", "recsched",
-                      help="Igual para los 7 días y festivos. 'Continua' llena antes la microSD."),
-                Field("Grabar al detectar movimiento", "MotionDetect", "0.EventHandler.RecordEnable"),
-                Field("Segundos de grabación tras el movimiento", "MotionDetect", "0.EventHandler.RecordLatch",
+            ("What and when to record", [
+                Field("Recording", "RecordMode", "0.Mode", "choice",
+                      choices=[(0, "By schedule (normal)"), (1, "Always (manual)"), (2, "Disabled")]),
+                Field("Schedule", "Record", "", "recsched",
+                      help="Same for all 7 days and holidays. 'Continuous' fills the microSD faster."),
+                Field("Record on motion detection", "MotionDetect", "0.EventHandler.RecordEnable"),
+                Field("Recording seconds after motion", "MotionDetect", "0.EventHandler.RecordLatch",
                       "int", lo=10, hi=300),
-                Field("Segundos de pregrabación", "Record", "0.PreRecord", "int", lo=0, hi=10),
-                Field("Sobrescribir lo más antiguo cuando se llena la SD", "MediaGlobal", "OverWrite"),
+                Field("Pre-recording seconds", "Record", "0.PreRecord", "int", lo=0, hi=10),
+                Field("Overwrite the oldest when the SD card is full", "MediaGlobal", "OverWrite"),
             ], ""),
-            ("Ahorro de espacio", [
-                Field("Codificación inteligente (H.265+ / Smart Codec)", "SmartEncode", "0.Enable",
-                      help="Reduce mucho el tamaño en escenas quietas. Incompatible con cambiar el GOP, ROI, SVC y "
-                           "rotación 90°."),
+            ("Space saving", [
+                Field("Smart encoding (H.265+ / Smart Codec)", "SmartEncode", "0.Enable",
+                      help="Greatly reduces size in still scenes. Incompatible with changing the GOP, ROI, SVC and "
+                           "90° rotation."),
             ], ""),
         ],
     },
     "audio": {
-        "title": "Sonido",
+        "title": "Sound",
         "groups": [
-            ("Detección de sonido", [
-                Field("Detección de sonido activada", "AudioDetect", "0.Enable"),
-                Field("Ruido anómalo (sonidos fuera de lo normal)", "AudioDetect", "0.AnomalyDetect"),
-                Field("Sensibilidad ruido anómalo", "AudioDetect", "0.AnomalySensitive", "int", lo=1, hi=100),
-                Field("Cambio brusco de volumen (golpes, gritos)", "AudioDetect", "0.MutationDetect"),
-                Field("Umbral de cambio brusco", "AudioDetect", "0.MutationThreold", "int", lo=1, hi=100),
-            ], "Genera eventos que <code>imou watch</code> registra (AudioAnomaly / AudioMutation)."),
-            ("Volumen", [
-                Field("Micrófono", "AudioInputVolume", "0", "int", lo=0, hi=100),
-                Field("Altavoz", "AudioOutputVolume", "0", "int", lo=0, hi=100),
-                Field("Audio en la grabación (flujo principal)", "Encode", "0.MainFormat.*.AudioEnable"),
+            ("Sound detection", [
+                Field("Sound detection enabled", "AudioDetect", "0.Enable"),
+                Field("Abnormal noise (unusual sounds)", "AudioDetect", "0.AnomalyDetect"),
+                Field("Abnormal noise sensitivity", "AudioDetect", "0.AnomalySensitive", "int", lo=1, hi=100),
+                Field("Sudden volume change (bangs, shouts)", "AudioDetect", "0.MutationDetect"),
+                Field("Sudden change threshold", "AudioDetect", "0.MutationThreold", "int", lo=1, hi=100),
+            ], "Generates events that <code>imou watch</code> logs (AudioAnomaly / AudioMutation)."),
+            ("Volume", [
+                Field("Microphone", "AudioInputVolume", "0", "int", lo=0, hi=100),
+                Field("Speaker", "AudioOutputVolume", "0", "int", lo=0, hi=100),
+                Field("Audio in recording (main stream)", "Encode", "0.MainFormat.*.AudioEnable"),
             ], ""),
         ],
     },
     "maintenance": {
-        "title": "Mantenimiento y avisos",
+        "title": "Maintenance and alerts",
         "groups": [
-            ("Reinicio automático", [
-                Field("Reiniciar automáticamente", "AutoMaintain", "AutoRebootEnable"),
-                Field("Día", "AutoMaintain", "AutoRebootDay", "choice", choices=DAYS),
-                Field("Hora", "AutoMaintain", "AutoRebootHour", "int", lo=0, hi=23),
-                Field("Minuto", "AutoMaintain", "AutoRebootMinute", "int", lo=0, hi=59),
-            ], "La hora es la de la cámara. Con NTP local la hora se recupera tras el reinicio."),
-            ("Avisos (eventos para <code>imou watch</code>)", [
-                Field("microSD casi llena", "StorageLowSpace", "Enable"),
-                Field("Umbral de espacio libre (%)", "StorageLowSpace", "LowerLimit", "int", lo=1, hi=99),
-                Field("Error de la microSD", "StorageFailure", "Enable"),
-                Field("Sin microSD", "StorageNotExist", "Enable"),
-                Field("Red desconectada", "NetAbort", "Enable"),
-                Field("Conflicto de IP", "IPConflict", "Enable"),
-                Field("Intentos de contraseña fallidos", "LoginFailureAlarm", "Enable"),
+            ("Automatic reboot", [
+                Field("Reboot automatically", "AutoMaintain", "AutoRebootEnable"),
+                Field("Day", "AutoMaintain", "AutoRebootDay", "choice", choices=DAYS),
+                Field("Hour", "AutoMaintain", "AutoRebootHour", "int", lo=0, hi=23),
+                Field("Minute", "AutoMaintain", "AutoRebootMinute", "int", lo=0, hi=59),
+            ], "The time is the camera's time. With local NTP, the time is restored after the reboot."),
+            ("Alerts (events for <code>imou watch</code>)", [
+                Field("microSD almost full", "StorageLowSpace", "Enable"),
+                Field("Free space threshold (%)", "StorageLowSpace", "LowerLimit", "int", lo=1, hi=99),
+                Field("microSD error", "StorageFailure", "Enable"),
+                Field("No microSD", "StorageNotExist", "Enable"),
+                Field("Network disconnected", "NetAbort", "Enable"),
+                Field("IP conflict", "IPConflict", "Enable"),
+                Field("Failed password attempts", "LoginFailureAlarm", "Enable"),
             ], ""),
         ],
     },
-    "upload": {  # aviso: el firmware IPC-F42 rechaza setConfig NAS
-        "title": "Subida FTP",
+    "upload": {  # note: the IPC-F42 firmware rejects setConfig NAS
+        "title": "FTP upload",
         "groups": [
-            ("Servidor FTP", [
-                Field("Subir a FTP", "NAS", "0.Enable"),
-                Field("Servidor (IP)", "NAS", "0.Address", "str", maxlen=64, pattern=r"[0-9A-Za-z.\-:]+"),
-                Field("Puerto", "NAS", "0.Port", "int", lo=1, hi=65535),
-                Field("Usuario", "NAS", "0.UserName", "str", maxlen=32),
-                Field("Contraseña", "NAS", "0.Password", "password", maxlen=32),
-                Field("Carpeta", "NAS", "0.Directory", "str", maxlen=64, pattern=r"[0-9A-Za-z_\-/.]*"),
-            ], "<b>El IPC-F42 rechaza guardar esta sección</b> (firmware Imou). En otros modelos: <code>imou ftpserver DIR --port 2121</code>."),
-            ("Qué se sube", [
-                Field("Vídeos de detección", "RecordStoragePoint", "0.VideoDetectRecord.FTP"),
-                Field("Fotos de detección", "RecordStoragePoint", "0.VideoDetectSnapShot.FTP"),
-                Field("Vídeos de alarma", "RecordStoragePoint", "0.AlarmRecord.FTP"),
-                Field("Vídeos programados/continuos", "RecordStoragePoint", "0.TimingRecord.FTP"),
-            ], "La copia local en la microSD se mantiene."),
+            ("FTP server", [
+                Field("Upload to FTP", "NAS", "0.Enable"),
+                Field("Server (IP)", "NAS", "0.Address", "str", maxlen=64, pattern=r"[0-9A-Za-z.\-:]+"),
+                Field("Port", "NAS", "0.Port", "int", lo=1, hi=65535),
+                Field("User", "NAS", "0.UserName", "str", maxlen=32),
+                Field("Password", "NAS", "0.Password", "password", maxlen=32),
+                Field("Folder", "NAS", "0.Directory", "str", maxlen=64, pattern=r"[0-9A-Za-z_\-/.]*"),
+            ], "<b>The IPC-F42 rejects saving this section</b> (Imou firmware). On other models: "
+               "<code>imou ftpserver DIR --port 2121</code>."),
+            ("What gets uploaded", [
+                Field("Detection videos", "RecordStoragePoint", "0.VideoDetectRecord.FTP"),
+                Field("Detection photos", "RecordStoragePoint", "0.VideoDetectSnapShot.FTP"),
+                Field("Alarm videos", "RecordStoragePoint", "0.AlarmRecord.FTP"),
+                Field("Scheduled/continuous videos", "RecordStoragePoint", "0.TimingRecord.FTP"),
+            ], "The local copy on the microSD is kept."),
         ],
     },
     "security": {
-        "title": "Seguridad",
+        "title": "Security",
         "groups": [
-            ("Lista de IPs permitidas", [
-                Field("Activar (solo podrán conectar estas IPs)", "AccessFilter", "Enable"),
-                Field("IPs o redes permitidas (una por línea)", "AccessFilter", "TrustList", "iplist"),
-            ], "<b>Cuidado:</b> si este PC no está en la lista, perderás el acceso. La web se niega a activarla "
-               "si no incluye la IP desde la que este PC llega a la cámara."),
-            ("Servicios de red", [
-                Field("Multicast RTSP (flujo principal y secundario)", "Multicast", "RTP.*.Enable"),
-                Field("Telnet (debe estar desactivado)", "Telnet", "Enable"),
+            ("Allowed IP list", [
+                Field("Enable (only these IPs can connect)", "AccessFilter", "Enable"),
+                Field("Allowed IPs or networks (one per line)", "AccessFilter", "TrustList", "iplist"),
+            ], "<b>Caution:</b> if this PC is not on the list, you will lose access. The web refuses to enable it "
+               "if it does not include the IP from which this PC reaches the camera."),
+            ("Network services", [
+                Field("RTSP multicast (main and secondary streams)", "Multicast", "RTP.*.Enable"),
+                Field("Telnet (should be disabled)", "Telnet", "Enable"),
             ], ""),
         ],
     },
 }
 
 
-PROFILE = "0"  # perfil de imagen activo (VideoInMode Config[0]); las cámaras probadas usan el 0
+PROFILE = "0"  # active image profile (VideoInMode Config[0]); the tested cameras use 0
 
 FORMS["image_adv"] = {
-    "title": "Imagen avanzada",
+    "title": "Advanced image",
     "groups": [
-        ("Exposición", [
-            Field("Compensación de exposición", "VideoInExposure", f"0.{PROFILE}.Compensation", "int", lo=0, hi=100),
-            Field("Antiparpadeo", "VideoInExposure", f"0.{PROFILE}.AntiFlicker", "choice",
-                  choices=[(0, "Exterior (sin luz artificial)"), (1, "50 Hz (España)"), (2, "60 Hz")]),
-            Field("Ganancia máxima", "VideoInExposure", f"0.{PROFILE}.GainMax", "int", lo=0, hi=100,
-                  help="Más ganancia = más luminosidad de noche pero más ruido."),
-            Field("Ganancia máxima automática", "VideoInExposure", f"0.{PROFILE}.AutoGainMax", "int", lo=0, hi=10),
-        ], "Valores de la API Dahua; antiparpadeo 1 = 50 Hz es lo normal con luz artificial en Europa."),
-        ("Balance de blancos", [
-            Field("Modo", "VideoInWhiteBalance", f"0.{PROFILE}.Mode", "choice",
-                  choices=[("Auto", "Automático"), ("Natural", "Luz natural"), ("StreetLamp", "Farolas"),
-                           ("Outdoor", "Exterior"), ("Manual", "Manual (ganancias abajo)")]),
-            Field("Ganancia rojo (manual)", "VideoInWhiteBalance", f"0.{PROFILE}.GainRed", "int", lo=0, hi=100),
-            Field("Ganancia verde (manual)", "VideoInWhiteBalance", f"0.{PROFILE}.GainGreen", "int", lo=0, hi=100),
-            Field("Ganancia azul (manual)", "VideoInWhiteBalance", f"0.{PROFILE}.GainBlue", "int", lo=0, hi=100),
+        ("Exposure", [
+            Field("Exposure compensation", "VideoInExposure", f"0.{PROFILE}.Compensation", "int", lo=0, hi=100),
+            Field("Anti-flicker", "VideoInExposure", f"0.{PROFILE}.AntiFlicker", "choice",
+                  choices=[(0, "Outdoor (no artificial light)"), (1, "50 Hz (Europe)"), (2, "60 Hz")]),
+            Field("Maximum gain", "VideoInExposure", f"0.{PROFILE}.GainMax", "int", lo=0, hi=100,
+                  help="More gain = brighter at night but more noise."),
+            Field("Automatic maximum gain", "VideoInExposure", f"0.{PROFILE}.AutoGainMax", "int", lo=0, hi=10),
+        ], "Dahua API values; anti-flicker 1 = 50 Hz is the norm with artificial light in Europe."),
+        ("White balance", [
+            Field("Mode", "VideoInWhiteBalance", f"0.{PROFILE}.Mode", "choice",
+                  choices=[("Auto", "Automatic"), ("Natural", "Natural light"), ("StreetLamp", "Street lamp"),
+                           ("Outdoor", "Outdoor"), ("Manual", "Manual (gains below)")]),
+            Field("Red gain (manual)", "VideoInWhiteBalance", f"0.{PROFILE}.GainRed", "int", lo=0, hi=100),
+            Field("Green gain (manual)", "VideoInWhiteBalance", f"0.{PROFILE}.GainGreen", "int", lo=0, hi=100),
+            Field("Blue gain (manual)", "VideoInWhiteBalance", f"0.{PROFILE}.GainBlue", "int", lo=0, hi=100),
         ], ""),
-        ("Reducción de ruido", [
-            Field("2D activada", "VideoInDenoise", f"0.{PROFILE}.2DEnable"),
-            Field("Nivel 2D", "VideoInDenoise", f"0.{PROFILE}.2DLevel", "int", lo=0, hi=100),
-            Field("Nivel 3D (automático)", "VideoInDenoise", f"0.{PROFILE}.3DAutoType.AutoLevel", "int", lo=0, hi=100,
-                  help="Más reducción = imagen más limpia de noche pero más estela en lo que se mueve."),
+        ("Noise reduction", [
+            Field("2D enabled", "VideoInDenoise", f"0.{PROFILE}.2DEnable"),
+            Field("2D level", "VideoInDenoise", f"0.{PROFILE}.2DLevel", "int", lo=0, hi=100),
+            Field("3D level (automatic)", "VideoInDenoise", f"0.{PROFILE}.3DAutoType.AutoLevel", "int", lo=0, hi=100,
+                  help="More reduction = cleaner image at night but more ghosting on moving objects."),
         ], ""),
     ],
 }
 
 FORMS["email"] = {
-    "title": "Correo",
+    "title": "Email",
     "groups": [
-        ("Servidor de correo (SMTP)", [
-            Field("Correo activado", "Email", "Enable"),
-            Field("Servidor (IP o nombre)", "Email", "Address", "str", maxlen=64, pattern=r"[0-9A-Za-z.\-]+"),
-            Field("Puerto", "Email", "Port", "int", lo=1, hi=65535),
-            Field("Requiere usuario", "Email", "Authentication"),
-            Field("Usuario", "Email", "UserName", "str", maxlen=64),
-            Field("Contraseña", "Email", "Password", "password", maxlen=64),
-            Field("STARTTLS", "Email", "TlsEnable", help="Desactívalo para el servidor local de imoulocal."),
+        ("Mail server (SMTP)", [
+            Field("Email enabled", "Email", "Enable"),
+            Field("Server (IP or name)", "Email", "Address", "str", maxlen=64, pattern=r"[0-9A-Za-z.\-]+"),
+            Field("Port", "Email", "Port", "int", lo=1, hi=65535),
+            Field("Requires user", "Email", "Authentication"),
+            Field("User", "Email", "UserName", "str", maxlen=64),
+            Field("Password", "Email", "Password", "password", maxlen=64),
+            Field("STARTTLS", "Email", "TlsEnable", help="Disable it for the local imoulocal server."),
             Field("SSL", "Email", "SslEnable"),
-        ], "<b>En el IPC-F42 no llegó a enviar correos</b> (probado con detecciones reales). Para avisos usa <code>imou watch</code>."),
-        ("Mensaje", [
-            Field("Remitente", "Email", "SendAddress", "str", maxlen=64),
-            Field("Destinatarios (uno por línea)", "Email", "Receivers", "emaillist"),
-            Field("Asunto", "Email", "Title", "str", maxlen=64),
-            Field("Adjuntar foto", "Email", "AttachEnable"),
-            Field("Intervalo mínimo entre correos (s)", "Email", "SendInterv", "int", lo=0, hi=3600),
+        ], "<b>On the IPC-F42 it never managed to send emails</b> (tested with real detections). "
+           "For alerts use <code>imou watch</code>."),
+        ("Message", [
+            Field("Sender", "Email", "SendAddress", "str", maxlen=64),
+            Field("Recipients (one per line)", "Email", "Receivers", "emaillist"),
+            Field("Subject", "Email", "Title", "str", maxlen=64),
+            Field("Attach photo", "Email", "AttachEnable"),
+            Field("Minimum interval between emails (s)", "Email", "SendInterv", "int", lo=0, hi=3600),
         ], ""),
-        ("Cuándo enviar", [
-            Field("Al detectar movimiento", "MotionDetect", "0.EventHandler.MailEnable"),
-            Field("Con la microSD casi llena", "StorageLowSpace", "EventHandler.MailEnable"),
-            Field("Con error de microSD", "StorageFailure", "EventHandler.MailEnable"),
-            Field("Con intentos de contraseña fallidos", "LoginFailureAlarm", "EventHandler.MailEnable"),
+        ("When to send", [
+            Field("On motion detection", "MotionDetect", "0.EventHandler.MailEnable"),
+            Field("When the microSD is almost full", "StorageLowSpace", "EventHandler.MailEnable"),
+            Field("On microSD error", "StorageFailure", "EventHandler.MailEnable"),
+            Field("On failed password attempts", "LoginFailureAlarm", "EventHandler.MailEnable"),
         ], ""),
     ],
 }
 
 FORMS["deterrence"] = {
-    "title": "Luz y sirena",
+    "title": "Light and siren",
     "groups": [
-        ("Al detectar movimiento", [
-            Field("Encender/parpadear la luz", "MotionDetect", "0.EventHandler.LightingLink.Enable"),
-            Field("Tipo de luz", "MotionDetect", "0.EventHandler.LightingLink.FilckerLightType", "choice",
-                  choices=[("WhiteLight", "Luz blanca"), ("InfraredLight", "Infrarrojos")]),
-            Field("Número de parpadeos", "MotionDetect", "0.EventHandler.LightingLink.FilckerTimes", "int", lo=0, hi=60),
-            Field("Intervalo de parpadeo", "MotionDetect", "0.EventHandler.LightingLink.FilckerIntevalTime", "int",
+        ("On motion detection", [
+            Field("Turn on/flash the light", "MotionDetect", "0.EventHandler.LightingLink.Enable"),
+            Field("Light type", "MotionDetect", "0.EventHandler.LightingLink.FilckerLightType", "choice",
+                  choices=[("WhiteLight", "White light"), ("InfraredLight", "Infrared")]),
+            Field("Number of flashes", "MotionDetect", "0.EventHandler.LightingLink.FilckerTimes", "int", lo=0, hi=60),
+            Field("Flash interval", "MotionDetect", "0.EventHandler.LightingLink.FilckerIntevalTime", "int",
                   lo=1, hi=60),
-            Field("Sirena / audio de alarma", "MotionDetect", "0.EventHandler.VoiceEnable"),
+            Field("Siren / alarm audio", "MotionDetect", "0.EventHandler.VoiceEnable"),
         ], ""),
-        ("Al detectar una persona (detección inteligente)", [
-            Field("Encender la luz", "SmartMotionDetect", "0.EventHandler.LightingLink.Enable"),
-            Field("Sirena / audio de alarma", "SmartMotionDetect", "0.EventHandler.VoiceEnable"),
-        ], "El firmware de todas declara luz y sirena aunque la cámara no tenga ese hardware: solo surte efecto "
-           "en modelos con foco/altavoz. <b>Sin probar</b> en una cámara con foco."),
+        ("On person detection (smart detection)", [
+            Field("Turn on the light", "SmartMotionDetect", "0.EventHandler.LightingLink.Enable"),
+            Field("Siren / alarm audio", "SmartMotionDetect", "0.EventHandler.VoiceEnable"),
+        ], "All firmware declares light and siren even if the camera lacks that hardware: it only has an effect "
+           "on models with a floodlight/speaker. <b>Untested</b> on a camera with a floodlight."),
     ],
 }
 
 FORMS["security"]["groups"].append(
-    ("Vídeo cifrado", [
-        Field("Cifrar el vídeo (AES)", "EncodeEncrypt", "0.0.EncryptEnable",
-              help="Con esto activado, VLC, go2rtc, Frigate y la grabación de imoulocal dejarán de ver el vídeo."),
-    ], "<b>No recomendado</b> salvo que uses un reproductor que admita el cifrado de Dahua."))
+    ("Encrypted video", [
+        Field("Encrypt video (AES)", "EncodeEncrypt", "0.0.EncryptEnable",
+              help="With this enabled, VLC, go2rtc, Frigate and imoulocal recording will no longer be able to "
+                   "view the video."),
+    ], "<b>Not recommended</b> unless you use a player that supports Dahua encryption."))
 
 
 def fields(form) -> list[Field]:
@@ -376,13 +379,13 @@ def fields(form) -> list[Field]:
 
 
 def load(c, form) -> dict:
-    """Lee las secciones del formulario. Las que la cámara no tiene se omiten: sus campos se muestran como
-    'no disponible' y no se escriben."""
+    """Reads the form's sections. Those the camera does not have are skipped: their fields are shown as
+    'not available' and are not written."""
     out = {}
     for s in dict.fromkeys(f.section for f in fields(form)):
         try:
             out[s] = c.get_config(s)
-        except Exception:  # noqa: BLE001 — sección inexistente en este modelo/firmware
+        except Exception:  # noqa: BLE001 — section does not exist on this model/firmware
             pass
     return out
 
@@ -397,19 +400,19 @@ def render(form, tables, action) -> str:
                 val = f.read(tables)
                 w = f.widget(f"f{i}", val)
             except (KeyError, IndexError, TypeError):
-                w = '<i style="color:#888">no disponible en esta cámara</i>'
+                w = '<i style="color:#888">not available on this camera</i>'
             hlp = f'<br><small style="color:#666">{esc(f.help)}</small>' if f.help else ""
             rows += f"<tr><td>{esc(f.label)}{hlp}</td><td>{w}</td></tr>"
             i += 1
         out.append(f'<div class="card"><h3>{title}</h3><table>{rows}</table>'
                    + (f'<p style="color:#666;font-size:.88rem">{note}</p>' if note else "") + "</div>")
-    out.append('<p><button>Guardar</button> (copia de cada sección en local/backups; se relee y se avisa si la '
-               "cámara ajusta algo)</p></form>")
+    out.append('<p><button>Save</button> (copy of each section in local/backups; it is re-read and a warning is '
+               "shown if the camera adjusts anything)</p></form>")
     return "".join(out)
 
 
 def apply(form, tables, data: dict) -> dict:
-    """Aplica los valores enviados sobre copias de `tables`. Devuelve las tablas nuevas."""
+    """Applies the submitted values to copies of `tables`. Returns the new tables."""
     new = json.loads(json.dumps(tables))
     for i, f in enumerate(fields(form)):
         key = f"f{i}"
@@ -418,6 +421,6 @@ def apply(form, tables, data: dict) -> dict:
         try:
             f.read(tables)
         except (KeyError, IndexError, TypeError):
-            continue  # campo no disponible en esta cámara
+            continue  # field not available on this camera
         f.write(new, f.parse(data[key]))
     return new

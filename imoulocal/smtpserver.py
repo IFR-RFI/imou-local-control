@@ -1,9 +1,10 @@
-"""Servidor SMTP mínimo (solo biblioteca estándar) para recibir los correos de aviso de las cámaras.
+"""Minimal SMTP server (standard library only) to receive the camera alert emails.
 
-Guarda cada mensaje en DIR/AAAA-MM-DD/HHMMSS_<ip>.eml, extrae las fotos adjuntas junto a él y anota una
-línea en DIR/correo.log. No reenvía nada a internet. Sin STARTTLS: en la cámara hay que desactivar TLS/SSL.
+Saves each message to DIR/YYYY-MM-DD/HHMMSS_<ip>.eml, extracts the attached photos next to it and appends a
+line to DIR/mail.log. It does not forward anything to the internet. No STARTTLS: TLS/SSL must be disabled
+on the camera.
 
-    imou smtpserver /ruta/avisos --port 2525 --allow 192.168.1.0/24
+    imou smtpserver /path/to/alerts --port 2525 --allow 192.168.1.0/24
 """
 from __future__ import annotations
 
@@ -33,15 +34,15 @@ class SMTPHandler(socketserver.StreamRequestHandler):
         ip = self.client_address[0]
         s = self.server
         if not s.ip_ok(ip):
-            s.log(f"{ip} rechazada (IP no permitida)")
-            self.reply("554 No permitido")
+            s.log(f"{ip} rejected (IP not allowed)")
+            self.reply("554 Not allowed")
             return
         self.reply("220 imoulocal SMTP")
         authed = s.user is None
         mail_from, rcpts = None, []
         while True:
             raw = self.rfile.readline(4096)
-            if not raw:  # conexión cerrada
+            if not raw:  # connection closed
                 break
             line = raw.decode("utf-8", "replace").rstrip("\r\n")
             cmd, _, arg = line.partition(" ")
@@ -66,34 +67,34 @@ class SMTPHandler(socketserver.StreamRequestHandler):
                         self.reply("334 UGFzc3dvcmQ6")
                         p = base64.b64decode(self.readline()).decode()
                     else:
-                        self.reply("504 Mecanismo no soportado")
+                        self.reply("504 Mechanism not supported")
                         continue
                 except Exception:  # noqa: BLE001
-                    self.reply("501 AUTH mal formado")
+                    self.reply("501 Malformed AUTH")
                     continue
                 if s.user is None or (u == s.user and p == s.password):
                     authed = True
-                    self.reply("235 Autenticado")
+                    self.reply("235 Authenticated")
                 else:
-                    s.log(f"{ip} contraseña incorrecta")
-                    self.reply("535 Credenciales incorrectas")
+                    s.log(f"{ip} wrong password")
+                    self.reply("535 Invalid credentials")
             elif cmd == "MAIL":
                 if not authed:
-                    self.reply("530 Autenticación requerida")
+                    self.reply("530 Authentication required")
                     continue
                 mail_from, rcpts = arg.partition(":")[2].strip(), []
                 self.reply("250 OK")
             elif cmd == "RCPT":
                 if mail_from is None:
-                    self.reply("503 Falta MAIL")
+                    self.reply("503 MAIL missing")
                     continue
                 rcpts.append(arg.partition(":")[2].strip())
                 self.reply("250 OK")
             elif cmd == "DATA":
                 if not rcpts:
-                    self.reply("503 Falta RCPT")
+                    self.reply("503 RCPT missing")
                     continue
-                self.reply("354 Termina con <CRLF>.<CRLF>")
+                self.reply("354 End with <CRLF>.<CRLF>")
                 data, size = [], 0
                 while True:
                     raw = self.rfile.readline(65536)
@@ -105,24 +106,24 @@ class SMTPHandler(socketserver.StreamRequestHandler):
                         raw = raw[1:]
                     size += len(raw)
                     if size > MAX_BYTES:
-                        self.reply("552 Mensaje demasiado grande")
+                        self.reply("552 Message too large")
                         return
                     data.append(raw)
                 s.store(ip, mail_from, rcpts, b"".join(data))
                 mail_from, rcpts = None, []
-                self.reply("250 Recibido")
+                self.reply("250 Received")
             elif cmd == "RSET":
                 mail_from, rcpts = None, []
                 self.reply("250 OK")
             elif cmd == "NOOP":
                 self.reply("250 OK")
             elif cmd == "QUIT":
-                self.reply("221 Adiós")
+                self.reply("221 Goodbye")
                 break
             elif cmd == "STARTTLS":
-                self.reply("454 TLS no disponible (desactívalo en la cámara)")
+                self.reply("454 TLS not available (disable it on the camera)")
             else:
-                self.reply("502 Orden no soportada")
+                self.reply("502 Command not supported")
 
 
 class SMTPServer(socketserver.ThreadingTCPServer):
@@ -144,7 +145,7 @@ class SMTPServer(socketserver.ThreadingTCPServer):
         line = f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}"
         with self._lock:
             print(line, flush=True)
-            with open(self.root / "correo.log", "a") as f:
+            with open(self.root / "mail.log", "a") as f:
                 f.write(line + "\n")
 
     def store(self, ip, mail_from, rcpts, raw: bytes) -> Path:
@@ -160,19 +161,20 @@ class SMTPServer(socketserver.ThreadingTCPServer):
             payload = part.get_payload(decode=True)
             if not payload:
                 continue
-            name = Path(part.get_filename() or f"adjunto{i}.bin").name
+            name = Path(part.get_filename() or f"attachment{i}.bin").name
             out = d / f"{base}_{name}"
             out.write_bytes(payload)
             fotos.append(out.name)
-        self.log(f"{ip} correo de {mail_from} «{msg.get('Subject', '')}»"
-                 + (f" adjuntos: {', '.join(fotos)}" if fotos else "") + f" → {eml.relative_to(self.root)}")
+        self.log(f"{ip} mail from {mail_from} '{msg.get('Subject', '')}'"
+                 + (f" attachments: {', '.join(fotos)}" if fotos else "") + f" → {eml.relative_to(self.root)}")
         return eml
 
 
 def serve(root, user=None, password=None, bind="0.0.0.0", port=2525, allow=None):
     srv = SMTPServer(root, user, password, bind, port, allow)
-    print(f"SMTP en {bind}:{port}, carpeta {srv.root}" + (f", solo {', '.join(map(str, srv.allow))}" if srv.allow else "")
-          + (" (con usuario)" if user else " (sin usuario)"))
+    print(f"SMTP on {bind}:{port}, folder {srv.root}"
+          + (f", only {', '.join(map(str, srv.allow))}" if srv.allow else "")
+          + (" (with user)" if user else " (no user)"))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

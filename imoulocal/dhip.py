@@ -1,7 +1,7 @@
-"""DHIP sobre UDP multicast (239.255.255.251:37810): descubrimiento e inicialización.
+"""DHIP over UDP multicast (239.255.255.251:37810): discovery and initialization.
 
-Funciona sin login y sin depender de la IP ni de la máscara: los mensajes van por
-multicast y la cámara se identifica por su MAC.
+Works without login and without depending on the IP or netmask: messages go over
+multicast and the camera is identified by its MAC.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ PORT = 37810
 
 
 def pack(obj: dict) -> bytes:
-    """Cabecera DHIP de 32 bytes + JSON terminado en NUL (como la cámara real)."""
+    """32-byte DHIP header + JSON terminated with NUL (like the real camera)."""
     body = json.dumps(obj, separators=(",", ":")).encode() + b"\x00"
     n = struct.pack("<II", len(body), 0)
     return b"\x20\x00\x00\x00DHIP" + b"\x00" * 8 + n + n + body
@@ -78,7 +78,7 @@ class Device:
 
     @property
     def initialized(self) -> bool | None:
-        """Bits bajos de Init: 1 = sin inicializar, 2 = inicializada, 0 = no soportado."""
+        """Low bits of Init: 1 = uninitialized, 2 = initialized, 0 = not supported."""
         return {1: False, 2: True}.get(self.init_raw & 3)
 
     @property
@@ -87,7 +87,7 @@ class Device:
 
 
 def discover(timeout: float = 5.0, repeats: int = 2) -> list[Device]:
-    """Busca cámaras Dahua/Imou en la red local. Devuelve una entrada por (IP, MAC)."""
+    """Searches for Dahua/Imou cameras on the local network. Returns one entry per (IP, MAC)."""
     me = _local_ip()
     s = _socket()
     try:
@@ -124,7 +124,7 @@ def find(mac: str, timeout: float = 5.0) -> Device | None:
 
 
 def request(mac: str, method: str, params, timeout: float = 5.0, rid: int | None = None) -> list[dict]:
-    """Envía una petición DHIP dirigida a una MAC y recoge las respuestas de esa MAC."""
+    """Sends a DHIP request addressed to a MAC and collects that MAC's responses."""
     me = _local_ip()
     s = _socket()
     try:
@@ -161,13 +161,13 @@ def get_public_key(mac: str, tries: int = 4) -> rsa.RSAPublicKey:
             m = re.match(r"N:([0-9A-Fa-f]+),E:([0-9A-Fa-f]+)", pub)
             if m:
                 return rsa.RSAPublicNumbers(int(m.group(2), 16), int(m.group(1), 16)).public_key()
-        time.sleep(1)  # la cámara ignora ráfagas de peticiones
-    raise RuntimeError("la cámara no devolvió su clave pública (Security.getEncryptInfo)")
+        time.sleep(1)  # the camera ignores bursts of requests
+    raise RuntimeError("the camera did not return its public key (Security.getEncryptInfo)")
 
 
 def encrypt_payload(pub: rsa.RSAPublicKey, inner: dict) -> dict:
-    """Formato de ConfigTool: AES-128-ECB con relleno de ceros; clave AES (16 bytes
-    aleatorios) cifrada con RSA PKCS#1 v1.5 y enviada en hexadecimal como 'salt'."""
+    """ConfigTool format: AES-128-ECB with zero padding; the AES key (16 random bytes) is
+    encrypted with RSA PKCS#1 v1.5 and sent in hex as 'salt'."""
     key = secrets.token_bytes(16)
     text = ("{ " + json.dumps(inner, separators=(", ", " : "))[1:-1] + " }\n").encode()
     text += b"\x00" * (-len(text) % 16)
@@ -178,19 +178,19 @@ def encrypt_payload(pub: rsa.RSAPublicKey, inner: dict) -> dict:
 
 
 def validate_password(pwd: str) -> str | None:
-    """Reglas de Dahua para la contraseña de admin. Devuelve el error o None."""
+    """Dahua rules for the admin password. Returns the error or None."""
     kinds = sum(bool(re.search(r, pwd)) for r in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]"))
     if not 8 <= len(pwd) <= 32 or kinds < 2:
-        return "debe tener 8-32 caracteres y al menos 2 tipos (minúsc., mayúsc., números, símbolos)"
+        return "must be 8-32 characters and use at least 2 types (lowercase, uppercase, digits, symbols)"
     if re.search(r"['\";:&]", pwd):
-        return "no puede contener ' \" ; : &"
+        return "cannot contain ' \" ; : &"
     return None
 
 
 def initialize(mac: str, password: str, mail: str = "") -> tuple[bool, list[dict]]:
-    """Pone la contraseña de admin a una cámara sin inicializar (DevInit.account).
+    """Sets the admin password on an uninitialized camera (DevInit.account).
 
-    Devuelve (inicializada, respuestas). Respuesta esperada de la cámara:
+    Returns (initialized, responses). Expected response from the camera:
     {"method": "client.notifyDevInit", "params": {"result": true}}
     """
     err = validate_password(password)

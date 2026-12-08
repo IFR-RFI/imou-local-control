@@ -1,11 +1,11 @@
-"""Cliente DVRIP (TCP 37777): login Dahua y llamadas JSON-RPC.
+"""DVRIP client (TCP 37777): Dahua login and JSON-RPC calls.
 
-Login (2 pasos):
-  1. Cabecera a0 01 ...           -> la cámara responde "Realm:Login to XXX\\r\\nRandom:NNN\\r\\n"
-  2. Cabecera a0 05 ... + hash    -> cabecera b0 .. con código de error y SessionID
+Login (2 steps):
+  1. Header a0 01 ...             -> the camera replies "Realm:Login to XXX\\r\\nRandom:NNN\\r\\n"
+  2. Header a0 05 ... + hash      -> header b0 .. with error code and SessionID
      hash = user + "&&" + MD5(user:random:MD5(user:realm:pwd)) + MD5(user:random:gen1(pwd))
 
-Llamadas: cabecera f6 00 00 00 de 32 bytes + JSON {"method","params","id","session"[,"object"]}.
+Calls: 32-byte header f6 00 00 00 + JSON {"method","params","id","session"[,"object"]}.
 """
 from __future__ import annotations
 
@@ -20,13 +20,13 @@ import time
 DEFAULT_PORT = 37777
 
 LOGIN_ERRORS = {
-    b"\x01\x00": "contraseña incorrecta",
-    b"\x01\x01": "usuario no válido",
-    b"\x01\x04": "cuenta bloqueada (demasiados intentos; espera ~5 min)",
-    b"\x01\x05": "código 0x0105 (sin documentar)",
-    b"\x01\x11": "dispositivo sin inicializar (usa 'imou init')",
-    b"\x01\x13": "no implementado",
-    b"\x03\x03": "usuario ya conectado",
+    b"\x01\x00": "wrong password",
+    b"\x01\x01": "invalid user",
+    b"\x01\x04": "account locked (too many attempts; wait ~5 min)",
+    b"\x01\x05": "code 0x0105 (undocumented)",
+    b"\x01\x11": "device not initialized (use 'imou init')",
+    b"\x01\x13": "not implemented",
+    b"\x03\x03": "user already connected",
 }
 
 
@@ -35,7 +35,7 @@ class DahuaError(Exception):
 
 
 def gen1_hash(password: str) -> str:
-    """Hash 'gen1' de Dahua: MD5 comprimido a 8 caracteres alfanuméricos."""
+    """Dahua 'gen1' hash: MD5 compressed to 8 alphanumeric characters."""
     d = hashlib.md5(password.encode("latin-1")).digest()
     out = []
     for i in range(0, 16, 2):
@@ -54,7 +54,7 @@ def login_hash(user: str, password: str, realm: str, random: str) -> str:
 
 
 class Client:
-    """Sesión autenticada con la cámara. Úsalo como context manager."""
+    """Authenticated session with the camera. Use it as a context manager."""
 
     def __init__(self, host: str, user: str, password: str, port: int = DEFAULT_PORT, timeout: float = 15):
         self.host, self.port = host, port
@@ -64,9 +64,9 @@ class Client:
         self.session = 0
         self._id = 0
         self._lock = threading.RLock()
-        self.callbacks: list[dict] = []  # notificaciones recibidas (eventos, etc.)
+        self.callbacks: list[dict] = []  # received notifications (events, etc.)
 
-    # -- conexión ---------------------------------------------------------
+    # -- connection -------------------------------------------------------
     def __enter__(self):
         self.connect()
         return self
@@ -88,13 +88,13 @@ class Client:
             self.sock.close()
             self.sock = None
 
-    # -- transporte -------------------------------------------------------
+    # -- transport --------------------------------------------------------
     def _recv_exact(self, n: int) -> bytes:
         b = b""
         while len(b) < n:
             c = self.sock.recv(n - len(b))
             if not c:
-                raise DahuaError("la cámara cerró la conexión")
+                raise DahuaError("the camera closed the connection")
             b += c
         return b
 
@@ -111,21 +111,21 @@ class Client:
             realm = re.search(r"Realm:(.*?)\r\n", txt).group(1)
             rnd = re.search(r"Random:(.*?)\r\n", txt).group(1)
         except AttributeError:
-            raise DahuaError(f"respuesta de login inesperada: {txt!r}")
+            raise DahuaError(f"unexpected login response: {txt!r}")
         h = login_hash(self.user, self.password, realm, rnd).encode("latin-1")
         self.sock.sendall(bytes.fromhex("a0050000") + struct.pack("<I", len(h)) + b"\x00" * 16
                           + bytes.fromhex("050200080000a1aa") + h)
         hdr, _ = self._recv_packet()
         code = hdr[8:10]
         if code != b"\x00\x08":
-            msg = LOGIN_ERRORS.get(code, f"código desconocido {code.hex()}")
+            msg = LOGIN_ERRORS.get(code, f"unknown code {code.hex()}")
             if code == b"\x01\x00":
-                msg += f" (intentos restantes: {struct.unpack('>H', hdr[28:30])[0]})"
-            raise DahuaError("login fallido: " + msg)
+                msg += f" (attempts left: {struct.unpack('>H', hdr[28:30])[0]})"
+            raise DahuaError("login failed: " + msg)
         self.session = struct.unpack("<I", hdr[16:20])[0]
 
     def call(self, method: str, params=None, obj: int | None = None, timeout: float | None = None) -> dict:
-        """Llamada JSON-RPC. Devuelve el JSON de respuesta completo."""
+        """JSON-RPC call. Returns the full JSON response."""
         with self._lock:
             self._id += 1
             rid = self._id
@@ -159,14 +159,14 @@ class Client:
                 self.sock.settimeout(old)
 
     def result(self, method: str, params=None, obj: int | None = None, timeout: float | None = None):
-        """Como call(), pero lanza DahuaError si result es false y devuelve params (o result)."""
+        """Like call(), but raises DahuaError if result is false and returns params (or result)."""
         j = self.call(method, params, obj, timeout)
         if j.get("result") is False:
             raise DahuaError(f"{method}: {j.get('error')}")
         return j.get("params") if j.get("params") is not None else j.get("result")
 
     def recv_notification(self, timeout: float) -> dict | None:
-        """Espera una notificación no solicitada (p. ej. eventos tras eventManager.attach)."""
+        """Waits for an unsolicited notification (e.g. events after eventManager.attach)."""
         if self.callbacks:
             return self.callbacks.pop(0)
         with self._lock:
@@ -183,9 +183,9 @@ class Client:
     def keepalive(self) -> bool:
         return bool(self.call("global.keepAlive", {"timeout": 60, "active": True}).get("result"))
 
-    # -- configuración ----------------------------------------------------
-    # La cámara rechaza a veces una llamada con "Authority:check failure" (código 285278249) cuando hay
-    # varias sesiones abiertas (p. ej. `imou watch` + la web). Es pasajero: se reintenta.
+    # -- configuration ---------------------------------------------------
+    # The camera sometimes rejects a call with "Authority:check failure" (code 285278249) when several
+    # sessions are open (e.g. `imou watch` + the web UI). It is transient, so the call is retried.
     TRANSIENT = {285278249}
 
     def _result_retry(self, method: str, params, tries: int = 3):
@@ -218,8 +218,8 @@ class Client:
         return j["result"]
 
 
-# Índice NTP.TimeZone de Dahua -> desfase en minutos respecto a UTC.
-# Verificados en la cámara: 1 (GMT+1) y 13 (GMT+8). El resto, según la tabla estándar de Dahua.
+# Dahua NTP.TimeZone index -> offset in minutes from UTC.
+# Verified on the camera: 1 (GMT+1) and 13 (GMT+8). The rest follow Dahua's standard table.
 TZ_OFFSETS_MIN = {
     0: 0, 1: 60, 2: 120, 3: 180, 4: 210, 5: 240, 6: 270, 7: 300, 8: 330, 9: 345, 10: 360, 11: 390,
     12: 420, 13: 480, 14: 540, 15: 570, 16: 600, 17: 660, 18: 720, 19: 780, 20: -60, 21: -120,
@@ -229,15 +229,15 @@ TZ_OFFSETS_MIN = {
 
 
 def camera_local_now(tz_index: int, dst: bool = False) -> str:
-    """Hora local de la cámara para global.setCurrentTime (que espera hora local, no UTC)."""
+    """Camera local time for global.setCurrentTime (which expects local time, not UTC)."""
     from datetime import datetime, timedelta, timezone
     t = datetime.now(timezone.utc) + timedelta(minutes=TZ_OFFSETS_MIN[tz_index] + (60 if dst else 0))
     return t.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _dst_rule_date(rule: dict, year: int):
-    """Fecha/hora de una regla Locales.DSTStart/DSTEnd. Week: -1 = última, 1..5 = n-ésima, con Day = día de
-    la semana (0 = domingo); Week 0 = fecha fija (Day = día del mes). Así lo configura la app Imou."""
+    """Date/time of a Locales.DSTStart/DSTEnd rule. Week: -1 = last, 1..5 = nth, with Day = weekday
+    (0 = Sunday); Week 0 = fixed date (Day = day of month). This is how the Imou app configures it."""
     import calendar
     from datetime import datetime
     m, w, d, h, mi = rule["Month"], rule["Week"], rule["Day"], rule.get("Hour", 0), rule.get("Minute", 0)
@@ -249,14 +249,14 @@ def _dst_rule_date(rule: dict, year: int):
 
 
 def dst_active(locales: dict, tz_index: int, now_utc=None) -> bool:
-    """¿Está la cámara en horario de verano ahora, según sus reglas (Locales) y su zona?"""
+    """Is the camera in daylight saving time now, according to its rules (Locales) and its zone?"""
     from datetime import datetime, timedelta, timezone
     if not locales.get("DSTEnable"):
         return False
     now_utc = now_utc or datetime.now(timezone.utc)
     std = (now_utc + timedelta(minutes=TZ_OFFSETS_MIN[tz_index])).replace(tzinfo=None)
     start = _dst_rule_date(locales["DSTStart"], std.year)
-    end = _dst_rule_date(locales["DSTEnd"], std.year) - timedelta(hours=1)  # la hora de fin es de verano
+    end = _dst_rule_date(locales["DSTEnd"], std.year) - timedelta(hours=1)  # the end time is in DST
     return start <= std < end if start < end else not (end <= std < start)
 
 
@@ -264,9 +264,9 @@ SENSITIVE = re.compile(r"(?i)^(keys?|password|pwd|psk|passphrase|checkcode)$")
 
 
 def redact(o):
-    """Oculta campos sensibles (claves WiFi, contraseñas) para mostrar o guardar."""
+    """Hides sensitive fields (WiFi keys, passwords) before displaying or saving."""
     if isinstance(o, dict):
-        return {k: ("<OCULTO>" if SENSITIVE.match(k) and v not in ("", [], None, ["", "", "", ""]) else redact(v))
+        return {k: ("<HIDDEN>" if SENSITIVE.match(k) and v not in ("", [], None, ["", "", "", ""]) else redact(v))
                 for k, v in o.items()}
     if isinstance(o, list):
         return [redact(x) for x in o]

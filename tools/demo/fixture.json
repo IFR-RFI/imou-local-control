@@ -10,7 +10,7 @@
 "params": {
 "table": [
 {
-"Name": "Jardín"
+"Name": "Garden"
 }
 ]
 },
@@ -1061,7 +1061,7 @@
 "params": {
 "table": [
 {
-"Name": "Jardín"
+"Name": "Garden"
 }
 ]
 },
@@ -6025,7 +6025,7 @@ false
 "params": {
 "table": [
 {
-"Name": "Jardín"
+"Name": "Garden"
 }
 ]
 },
@@ -6540,7 +6540,7 @@ false
 "params": {
 "table": [
 {
-"Name": "Entrada"
+"Name": "Entrance"
 }
 ]
 },
@@ -6566,7 +6566,7 @@ false
 "params": {
 "table": [
 {
-"Name": "Entrada"
+"Name": "Entrance"
 }
 ]
 },
@@ -8104,7 +8104,7 @@ false
 "params": {
 "table": [
 {
-"Name": "Entrada"
+"Name": "Entrance"
 }
 ]
 },
@@ -12912,7 +12912,7 @@ false
 "params": {
 "table": [
 {
-"Name": "Salón"
+"Name": "Living room"
 }
 ]
 },
@@ -12938,7 +12938,7 @@ false
 "params": {
 "table": [
 {
-"Name": "Salón"
+"Name": "Living room"
 }
 ]
 },
@@ -14432,7 +14432,7 @@ false
 "params": {
 "table": [
 {
-"Name": "Salón"
+"Name": "Living room"
 }
 ]
 },

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Captura paquetes DHIP (multicast 239.255.255.251:37810 y broadcast 37810/5050).
-Guarda todo en capture_dhip.jsonl. Uso: python3 sniff_dhip.py [segundos]"""
+"""Captures DHIP packets (multicast 239.255.255.251:37810 and broadcast 37810/5050).
+Saves everything to capture_dhip.jsonl. Usage: python3 sniff_dhip.py [seconds]"""
 import json, os, select, socket, struct, sys, time
 
 DUR = int(sys.argv[1]) if len(sys.argv) > 1 else 600
@@ -14,7 +14,7 @@ for port in (37810, 5050):
                  struct.pack("4s4s", socket.inet_aton("239.255.255.251"), socket.inet_aton("0.0.0.0")))
     socks.append(s)
 
-print(f"Escuchando {DUR}s... (Ctrl+C para parar)", flush=True)
+print(f"Listening for {DUR}s... (Ctrl+C to stop)", flush=True)
 end = time.time() + DUR
 with open(OUT, "a") as f:
     while time.time() < end:
@@ -26,6 +26,6 @@ with open(OUT, "a") as f:
             rec = {"t": time.strftime("%H:%M:%S"), "src": a[0], "dport": s.getsockname()[1],
                    "len": len(d), "hdr": d[:max(i, 0)].hex(), "body": body}
             if '"notifyDevInfo"' in body or '"DHDiscover.search"' in body:
-                rec["body"] = body[:120]  # discovery: abreviado
+                rec["body"] = body[:120]  # discovery: abbreviated
             f.write(json.dumps(rec) + "\n"); f.flush()
             print(rec["t"], a[0], s.getsockname()[1], body[:150], flush=True)

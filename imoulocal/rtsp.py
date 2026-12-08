@@ -1,10 +1,10 @@
-"""RTSP (puerto 554): vídeo en directo, reproducción de grabaciones y capturas.
+"""RTSP (port 554): live video, playback of recordings and snapshots.
 
-URLs Dahua:
-  directo:     rtsp://IP:554/cam/realmonitor?channel=1&subtype=0   (0 = principal, 1 = secundario)
-  reproducción rtsp://IP:554/cam/playback?channel=1&subtype=0&starttime=YYYY_MM_DD_HH_MM_SS&endtime=...
-               (sin subtype=0 la cámara responde 404)
-  archivo SD:  rtsp://IP:554/mnt/sd/AAAA-MM-DD/001/dav/HH/....dav   (ruta tal cual la da mediaFileFind)
+Dahua URLs:
+  live:        rtsp://IP:554/cam/realmonitor?channel=1&subtype=0   (0 = main, 1 = sub)
+  playback:    rtsp://IP:554/cam/playback?channel=1&subtype=0&starttime=YYYY_MM_DD_HH_MM_SS&endtime=...
+               (without subtype=0 the camera replies 404)
+  SD file:     rtsp://IP:554/mnt/sd/AAAA-MM-DD/001/dav/HH/....dav   (path as returned by mediaFileFind)
 """
 from __future__ import annotations
 
@@ -36,14 +36,14 @@ def playback_url(host: str, start, end, user: str | None = None, password: str |
 
 def file_url(host: str, path: str, user: str | None = None, password: str | None = None,
              port: int = 554) -> str:
-    """URL RTSP de un archivo de la microSD (FilePath de mediaFileFind)."""
+    """RTSP URL of a microSD file (FilePath from mediaFileFind)."""
     auth = f"{quote(user, safe='')}:{quote(password, safe='')}@" if user and password else ""
     return f"rtsp://{auth}{host}:{port}{path}"
 
 
 def describe(url_no_auth: str, user: str, password: str, timeout: float = 8) -> tuple[int, str]:
-    """Hace RTSP DESCRIBE con autenticación digest. Devuelve (código, SDP o cabeceras).
-    Sirve para verificar credenciales y que el stream existe, sin necesitar ffmpeg."""
+    """Performs an RTSP DESCRIBE with digest authentication. Returns (code, SDP or headers).
+    Used to verify credentials and that the stream exists, without needing ffmpeg."""
     m = re.match(r"rtsp://([^/:]+)(?::(\d+))?(/.*)", url_no_auth)
     host, port = m.group(1), int(m.group(2) or 554)
 
@@ -80,14 +80,14 @@ def describe(url_no_auth: str, user: str, password: str, timeout: float = 8) -> 
 
 
 def snapshot(url: str, out_path: str, timeout: float = 15) -> str:
-    """Guarda un fotograma JPEG del stream. Requiere PyAV (pip install av)."""
+    """Saves one JPEG frame from the stream. Requires PyAV (pip install av)."""
     try:
         import av  # type: ignore
     except ImportError:
-        raise RuntimeError("Para capturas instala PyAV:  pip install av")
+        raise RuntimeError("To take snapshots, install PyAV:  pip install av")
     with av.open(url, options={"rtsp_transport": "tcp", "stimeout": str(int(timeout * 1e6))},
                  timeout=timeout) as c:
-        for frame in c.decode(video=0):  # primer fotograma decodificable
+        for frame in c.decode(video=0):  # first decodable frame
             frame.to_image().save(out_path, quality=90)
             return out_path
-    raise RuntimeError("no se recibió ningún fotograma")
+    raise RuntimeError("no frame received")

@@ -1,9 +1,9 @@
-"""HTTP en el puerto 80: el firmware Imou no tiene web ni CGI, pero SÍ responde a:
+"""HTTP on port 80: the Imou firmware has no web UI or CGI, but it DOES respond to:
 
-  /onvifsnapshot/media_service/snapshot?channel=1&subtype=0   -> JPEG (digest), 640x480 (fijo)
+  /onvifsnapshot/media_service/snapshot?channel=1&subtype=0   -> JPEG (digest), 640x480 (fixed)
   /onvif/device_service, /onvif/media_service, ...             -> ONVIF (SOAP + WS-Security)
 
-Cualquier otra ruta (incluida "/") deja la conexión colgada sin responder.
+Any other path (including "/") leaves the connection hanging without a response.
 """
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ NS = {
 
 def http_get_digest(host: str, path: str, user: str, password: str, timeout: float = 15,
                     port: int = 80) -> tuple[int, dict, bytes]:
-    """GET con autenticación digest (qop=auth) hecha a mano: el manejador de urllib provoca
-    '400 Bad Request' en firmwares Imou antiguos (16.R/17.R); así funciona en todos."""
+    """GET with digest authentication (qop=auth), implemented by hand: the urllib handler triggers
+    '400 Bad Request' on old Imou firmwares (16.R/17.R); this works on all of them."""
     import http.client
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
@@ -57,7 +57,7 @@ def snapshot(host: str, user: str, password: str, out_path: str, timeout: float 
     status, _, data = http_get_digest(host, "/onvifsnapshot/media_service/snapshot?channel=1&subtype=0",
                                       user, password, timeout)
     if status != 200 or not data.startswith(b"\xff\xd8"):
-        raise RuntimeError(f"la cámara no devolvió un JPEG (HTTP {status}: {data[:80]!r})")
+        raise RuntimeError(f"the camera did not return a JPEG (HTTP {status}: {data[:80]!r})")
     with open(out_path, "wb") as f:
         f.write(data)
     return out_path
@@ -82,7 +82,7 @@ def _security_header(user: str, password: str) -> str:
 
 def soap(host: str, service: str, body_xml: str, user: str | None = None, password: str | None = None,
          timeout: float = 15) -> str:
-    """Llamada ONVIF. service: 'device_service', 'media_service', 'imaging_service', 'event_service'."""
+    """ONVIF call. service: 'device_service', 'media_service', 'imaging_service', 'event_service'."""
     header = _security_header(user, password) if user else ""
     env = ('<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">'
            f"<s:Header>{header}</s:Header><s:Body>{body_xml}</s:Body></s:Envelope>")
@@ -100,7 +100,7 @@ def op(host, service, ns_key, operation, user=None, password=None, inner="") -> 
 
 
 def strip_xml(xml: str) -> dict:
-    """Extrae pares etiqueta→texto (sin prefijos) de una respuesta SOAP; suficiente para inspección."""
+    """Extracts tag→text pairs (without prefixes) from a SOAP response; enough for inspection."""
     out: dict[str, list[str]] = {}
     for tag, text in re.findall(r"<(?:\w+:)?(\w+)[^>]*>([^<]+)</", xml):
         out.setdefault(tag, []).append(text)
@@ -108,8 +108,8 @@ def strip_xml(xml: str) -> dict:
 
 
 # ------------------------------------------------------------------ PTZ ----
-# ONVIF PTZ (estándar). Las cámaras fijas Imou también exponen un nodo "PTZ000" sin motor ni presets, lo que
-# permitió validar el formato de las peticiones; el movimiento real está pendiente de probar en una cámara PTZ.
+# ONVIF PTZ (standard). Fixed Imou cameras also expose a "PTZ000" node without a motor or presets, which
+# allowed validating the request format; real movement is still pending a test on a PTZ camera.
 
 PTZ_NS = "http://www.onvif.org/ver20/ptz/wsdl"
 TT_NS = "http://www.onvif.org/ver10/schema"
@@ -123,7 +123,7 @@ def _ptz(host, user, password, op, inner=""):
     xml = soap(host, "ptz_service", f'<{op} xmlns="{PTZ_NS}">{inner}</{op}>', user, password)
     if "Fault>" in xml:
         reason = re.search(r"<(?:\w+:)?Text[^>]*>([^<]+)<", xml)
-        raise OnvifFault(f"{op}: {reason.group(1) if reason else 'fallo SOAP'}")
+        raise OnvifFault(f"{op}: {reason.group(1) if reason else 'SOAP fault'}")
     return xml
 
 
@@ -131,7 +131,7 @@ def profile_token(host, user, password) -> str:
     xml = op(host, "media_service", "media", "GetProfiles", user, password)
     m = re.search(r'<(?:\w+:)?Profiles[^>]*token="([^"]+)"', xml)
     if not m:
-        raise OnvifFault("la cámara no tiene perfiles de medios")
+        raise OnvifFault("the camera has no media profiles")
     return m.group(1)
 
 
@@ -140,8 +140,8 @@ def _clamp(v: float) -> float:
 
 
 def ptz_move(host, user, password, pan=0.0, tilt=0.0, zoom=0.0, seconds: float | None = None, token=None):
-    """Movimiento continuo. pan/tilt/zoom en -1..1 (velocidad; + = derecha/arriba/acercar).
-    Con `seconds`, la cámara se para sola (Timeout ONVIF) y además se envía Stop al acabar."""
+    """Continuous movement. pan/tilt/zoom in -1..1 (speed; + = right/up/zoom in).
+    With `seconds`, the camera stops by itself (ONVIF Timeout) and a Stop is also sent at the end."""
     import time
     token = token or profile_token(host, user, password)
     to = f"<Timeout>PT{seconds:g}S</Timeout>" if seconds else ""
@@ -166,7 +166,7 @@ def ptz_status(host, user, password, token=None) -> dict:
     zoom = re.search(r'<(?:\w+:)?Zoom[^>]*x="([^"]+)"', xml)
     move = re.search(r"<(?:\w+:)?MoveStatus>.*?<(?:\w+:)?PanTilt>([^<]+)<", xml, re.S)
     return {"pan": float(pos.group(1)) if pos else None, "tilt": float(pos.group(2)) if pos else None,
-            "zoom": float(zoom.group(1)) if zoom else None, "estado": move.group(1) if move else None}
+            "zoom": float(zoom.group(1)) if zoom else None, "move_status": move.group(1) if move else None}
 
 
 def ptz_presets(host, user, password, token=None) -> list[dict]:
@@ -175,7 +175,7 @@ def ptz_presets(host, user, password, token=None) -> list[dict]:
     out = []
     for tok, body in re.findall(r'<(?:\w+:)?Preset[^>]*token="([^"]+)"[^>]*>(.*?)</(?:\w+:)?Preset>', xml, re.S):
         name = re.search(r"<(?:\w+:)?Name>([^<]*)<", body)
-        out.append({"token": tok, "nombre": name.group(1) if name else ""})
+        out.append({"token": tok, "name": name.group(1) if name else ""})
     return out
 
 
@@ -201,7 +201,7 @@ def ptz_home(host, user, password, token=None):
 def ptz_info(host, user, password) -> dict:
     xml = _ptz(host, user, password, "GetNodes")
     g = lambda tag: (re.search(rf"<(?:\w+:)?{tag}>([^<]+)<", xml) or [None, None])[1]  # noqa: E731
-    return {"nodo": g("Name"), "presets_max": int(g("MaximumNumberOfPresets") or 0),
+    return {"node": g("Name"), "presets_max": int(g("MaximumNumberOfPresets") or 0),
             "home": g("HomeSupported") == "true",
             "zoom": "ZoomSpaces" in xml or "ZoomGenericSpace" in xml,
-            "espacios": sorted(set(re.findall(r"tptz/(\w+Spaces/\w+)", xml)))}
+            "spaces": sorted(set(re.findall(r"tptz/(\w+Spaces/\w+)", xml)))}

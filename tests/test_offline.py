@@ -1,4 +1,4 @@
-"""Tests sin red: formatos y criptografía verificados contra la cámara real / ConfigTool."""
+"""Offline tests: formats and cryptography verified against the real camera / ConfigTool."""
 import base64
 import json
 import struct
@@ -21,19 +21,19 @@ def test_dhip_pack_has_nul_and_lengths():
 
 def test_init_payload_roundtrip_matches_configtool_format():
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    p = dhip.encrypt_payload(key.public_key(), {"Mail": "", "name": "admin", "pwd": "Prueba1234"})
+    p = dhip.encrypt_payload(key.public_key(), {"Mail": "", "name": "admin", "pwd": "Test1234"})
     assert set(p) == {"cipher", "content", "salt", "uni"} and p["cipher"] == "AES-128" and p["uni"] == 1
     assert len(p["salt"]) == 512
     aes = key.decrypt(bytes.fromhex(p["salt"]), padding.PKCS1v15())
     assert len(aes) == 16
     d = Cipher(algorithms.AES(aes), modes.ECB()).decryptor()
     text = (d.update(base64.b64decode(p["content"])) + d.finalize()).rstrip(b"\x00").decode()
-    # Mismo texto que envía ConfigTool (capturado con tools/fake_cam.py)
-    assert text == '{ "Mail" : "", "name" : "admin", "pwd" : "Prueba1234" }\n'
+    # Same text that ConfigTool sends (captured with tools/fake_cam.py)
+    assert text == '{ "Mail" : "", "name" : "admin", "pwd" : "Test1234" }\n'
 
 
-@pytest.mark.parametrize("pwd,ok", [("Prueba1234", True), ("corta1", False), ("soloLetras", True),
-                                    ("12345678", False), ("Mala;clave1", False)])
+@pytest.mark.parametrize("pwd,ok", [("Test1234", True), ("short1", False), ("onlyLetters", True),
+                                    ("12345678", False), ("Bad;pass1", False)])
 def test_validate_password(pwd, ok):
     assert (dhip.validate_password(pwd) is None) == ok
 
@@ -45,7 +45,7 @@ def test_device_init_bits():
 
 
 def test_gen1_hash_known_value():
-    # Valor de referencia del algoritmo "DahuaHash" (admin -> 6QNMIQGe)
+    # Reference value for the "DahuaHash" algorithm (admin -> 6QNMIQGe)
     assert dvrip.gen1_hash("admin") == "6QNMIQGe"
 
 
@@ -57,7 +57,7 @@ def test_login_hash_shape():
 
 def test_redact_hides_secrets_only():
     r = dvrip.redact({"SSID": "a", "Keys": ["k", "", "", ""], "Password": "p", "Enable": True})
-    assert r == {"SSID": "a", "Keys": "<OCULTO>", "Password": "<OCULTO>", "Enable": True}
+    assert r == {"SSID": "a", "Keys": "<HIDDEN>", "Password": "<HIDDEN>", "Enable": True}
 
 
 def test_rtsp_urls():
@@ -76,11 +76,11 @@ def test_set_path():
 
 
 def test_call_refuses_dangerous_without_flag(monkeypatch):
-    # Debe salir ANTES de conectar con ninguna cámara.
-    monkeypatch.setattr(cli, "client", lambda a: (_ for _ in ()).throw(AssertionError("no debe conectar")))
+    # Must exit BEFORE connecting to any camera.
+    monkeypatch.setattr(cli, "client", lambda a: (_ for _ in ()).throw(AssertionError("must not connect")))
     with pytest.raises(SystemExit) as e:
         cli.main(["--host", "192.0.2.1", "call", "devStorage.formatPatition"])
-    assert "puede dañar" in str(e.value)
+    assert "can damage" in str(e.value)
 
 
 def test_dst_active_eu_rules():
@@ -102,10 +102,10 @@ def test_ts_pat_crc_matches_ffmpeg():
     f = io.BytesIO()
     TSMuxer(f, "H265", True)._tables()
     pkt = f.getvalue()[:188]
-    start = 4 + (1 + pkt[4] if pkt[3] & 0x20 else 0)   # tras el campo de adaptación (relleno)
+    start = 4 + (1 + pkt[4] if pkt[3] & 0x20 else 0)   # after the adaptation field (padding)
     pointer = pkt[start]
     pat = pkt[start + 1 + pointer:start + 1 + pointer + 16]
-    # PAT que escribe ffmpeg para el programa 1 con PMT en 0x1000 (CRC conocido 2ab104b2)
+    # PAT written by ffmpeg for program 1 with PMT at 0x1000 (known CRC 2ab104b2)
     assert pat == bytes.fromhex("00b00d0001c100000001f0002ab104b2")
     assert len(f.getvalue()) % 188 == 0
 
@@ -140,7 +140,7 @@ def test_aac_adts_header():
 
 def test_start_events_real_notification():
     from imoulocal.cli import start_events
-    # formato de una notificación real de una IPC-F42 (persona detectada)
+    # format of a real notification from an IPC-F42 (person detected)
     ev = {"method": "client.notifyEventStream", "params": {"SID": 2296442017, "eventList": [
         {"Code": "SmartMotionHuman", "Action": "Start", "Index": 0,
          "Data": {"LocaleTime": "2026-12-08 14:36:34", "UTC": 1796736994, "Name": "IPC"}}]}}
@@ -165,7 +165,7 @@ def test_onvif_ptz_continuous_move_body(monkeypatch=None):
     (svc1, move), (svc2, stop) = sent
     assert svc1 == svc2 == "ptz_service"
     assert "<ContinuousMove" in move and "<ProfileToken>Profile000</ProfileToken>" in move
-    assert 'x="-1.000" y="0.500"' in move          # pan recortado a -1
+    assert 'x="-1.000" y="0.500"' in move          # pan clamped to -1
     assert "<Timeout>PT1.5S</Timeout>" in move
     assert "<Stop" in stop and "<PanTilt>true</PanTilt>" in stop
 
@@ -180,7 +180,7 @@ def test_resolution_names():
 
 
 class _FakeCam:
-    """Cliente DVRIP simulado para probar la web sin cámara."""
+    """Simulated DVRIP client for testing the web UI without a camera."""
 
     def __init__(self, tables):
         self.tables, self.sets = tables, []
@@ -222,10 +222,10 @@ def test_access_filter_guard_blocks_lockout():
     app = web.App(["127.0.0.1"], "admin", "x")
     app.client = lambda host: cam
     app.backup = lambda n, t: None
-    # lista que NO incluye este equipo → se niega y no guarda nada
+    # list that does NOT include this host → refused, nothing is saved
     out = _post(app, "/s/security", {"f0": "1", "f1": "10.99.99.1", "f2": "1", "f3": "0"})
-    assert "perderías el acceso" in out and cam.sets == [], (out[-700:], cam.sets)
-    # lista con la IP de este equipo hacia la cámara (127.0.0.1) → se guarda
+    assert "would lose access" in out and cam.sets == [], (out[-700:], cam.sets)
+    # list with this host's IP toward the camera (127.0.0.1) → saved
     out = _post(app, "/s/security", {"f0": "1", "f1": "127.0.0.0/8\n10.99.99.1", "f2": "1", "f3": "0"})
     assert cam.sets == ["AccessFilter"]
     assert cam.tables["AccessFilter"]["TrustList"] == ["127.0.0.0/8", "10.99.99.1"]
@@ -235,13 +235,13 @@ def test_access_filter_guard_blocks_lockout():
 def test_recording_schedule_masks():
     from imoulocal import webforms
     rec = [{"TimeSection": [["393222 00:00:00-23:59:59"] + ["0 00:00:00-23:59:59"] * 5 for _ in range(8)]}]
-    assert webforms.recsched_read(rec) == "motion"            # 0x60006: detección + alarma, ambos flujos
+    assert webforms.recsched_read(rec) == "motion"            # 0x60006: motion detection + alarm, both streams
     webforms.recsched_write(rec, "continuous")
     assert rec[0]["TimeSection"][3][0] == f"{7 | 7 << 16} 00:00:00-23:59:59"
     assert webforms.recsched_read(rec) == "continuous"
     rec[0]["TimeSection"][2][1] = "2 08:00:00-20:00:00"
     assert webforms.recsched_read(rec) == "custom"
-    webforms.recsched_write(rec, "custom")                    # personalizado: no se toca
+    webforms.recsched_write(rec, "custom")                    # custom: left untouched
     assert rec[0]["TimeSection"][2][1] == "2 08:00:00-20:00:00"
 
 
@@ -258,33 +258,33 @@ def test_ftpserver_upload_and_confinement():
     from pathlib import Path
     from imoulocal.ftpserver import FTPServer
     root = Path(tempfile.mkdtemp())
-    srv = FTPServer(root / "ftp", "cam", "secreto123", bind="127.0.0.1", port=0, allow=["127.0.0.0/8"])
+    srv = FTPServer(root / "ftp", "cam", "secret123", bind="127.0.0.1", port=0, allow=["127.0.0.0/8"])
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_address[1]
     try:
         with ftplib.FTP() as f:
             f.connect("127.0.0.1", port, timeout=5)
             try:
-                f.login("cam", "mala")
-                assert False, "debía rechazar la contraseña"
+                f.login("cam", "wrong")
+                assert False, "should have rejected the password"
             except ftplib.error_perm:
                 pass
         with ftplib.FTP() as f:
             f.connect("127.0.0.1", port, timeout=5)
-            f.login("cam", "secreto123")
+            f.login("cam", "secret123")
             f.mkd("share/2026-12-08")
             f.cwd("share/2026-12-08")
             f.storbinary("STOR clip.dav", io.BytesIO(b"x" * 100000))
             assert "clip.dav" in f.nlst()
             assert f.size("clip.dav") == 100000
-            f.storbinary("STOR ../../../../fuera.txt", io.BytesIO(b"no"))   # confinado: acaba en la raíz
+            f.storbinary("STOR ../../../../fuera.txt", io.BytesIO(b"no"))   # confined: ends up in the root
         assert (root / "ftp/share/2026-12-08/clip.dav").stat().st_size == 100000
         assert not (root / "fuera.txt").exists() and (root / "ftp/fuera.txt").exists()
         srv.allow = [__import__("ipaddress").ip_network("10.0.0.0/8")]
         with ftplib.FTP() as f:
             try:
                 f.connect("127.0.0.1", port, timeout=5)
-                assert False, "debía rechazar la IP"
+                assert False, "should have rejected the IP"
             except ftplib.error_temp:
                 pass
     finally:
@@ -298,27 +298,27 @@ def test_smtpserver_receives_mail_with_photo():
     from pathlib import Path
     from imoulocal.smtpserver import SMTPServer
     root = Path(tempfile.mkdtemp())
-    srv = SMTPServer(root, "cam", "secreto123", bind="127.0.0.1", port=0, allow=["127.0.0.0/8"])
+    srv = SMTPServer(root, "cam", "secret123", bind="127.0.0.1", port=0, allow=["127.0.0.0/8"])
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         m = EmailMessage()
-        m["From"], m["To"], m["Subject"] = "ipc@casa", "yo@casa", "IPC Message"
-        m.set_content("Motion detect\n.\nlinea que empieza por punto")
+        m["From"], m["To"], m["Subject"] = "ipc@home", "me@home", "IPC Message"
+        m.set_content("Motion detect\n.\nline starting with a dot")
         m.add_attachment(b"\xff\xd8JPEGDATA", maintype="image", subtype="jpeg", filename="foto.jpg")
         with smtplib.SMTP("127.0.0.1", srv.server_address[1], timeout=5) as c:
             try:
-                c.login("cam", "mala")
+                c.login("cam", "wrong")
                 assert False
             except smtplib.SMTPAuthenticationError:
                 pass
-            c.login("cam", "secreto123")
+            c.login("cam", "secret123")
             c.send_message(m)
         day = next(root.glob("20*"))
         fotos = list(day.glob("*_foto.jpg"))
         assert fotos and fotos[0].read_bytes() == b"\xff\xd8JPEGDATA"
         eml = next(day.glob("*.eml")).read_text()
-        assert "linea que empieza por punto" in eml and "\n.\n" in eml.replace("\r\n", "\n")
-        assert "correo de" in (root / "correo.log").read_text()
+        assert "line starting with a dot" in eml and "\n.\n" in eml.replace("\r\n", "\n")
+        assert "mail from" in (root / "mail.log").read_text()
     finally:
         srv.shutdown()
         srv.server_close()

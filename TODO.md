@@ -21,7 +21,7 @@
 - [ ] `watch` saving the snapshot on a real detection.
 - [ ] `snapshot --full` (needs PyAV/ffmpeg to decode H.265).
 - [x] go2rtc 1.10 with the generated `go2rtc.yaml`: all three cameras show video.
-- [ ] Light and siren on detection on the camera with a spotlight (Light and siren form, "Luz y sirena").
+- [ ] Light and siren on detection on the camera with a spotlight (Settings → Light & siren).
 
 ## Ideas
 

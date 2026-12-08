@@ -1,7 +1,7 @@
-"""Interfaz web local para la cámara (sin nube, sin apps): `imou --host IP web`.
+"""Local web UI for the camera (no cloud, no apps): `imou --host IP web`.
 
-Solo biblioteca estándar. Por defecto escucha en 127.0.0.1:8080. Si la expones a la red (--bind 0.0.0.0)
-pide usuario/contraseña HTTP (los mismos de la cámara).
+Standard library only. Listens on 127.0.0.1:8080 by default. If you expose it to the network (--bind 0.0.0.0)
+it asks for HTTP user/password (the camera's own).
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import dvrip, onvif, rtsp, webforms
 
-PAGE = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>{title}</title>
+PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{{font-family:system-ui,sans-serif;margin:0;background:#f4f5f7;color:#1d2330}}
@@ -31,39 +31,39 @@ code,textarea{{font-family:ui-monospace,monospace;font-size:.85rem}} textarea{{w
 button,select,input{{font-size:.95rem;padding:.35rem .7rem}} .ok{{color:#0a7d32}} .bad{{color:#b3261e}}
 img.live{{max-width:100%;border-radius:6px;background:#000}} .grid{{display:grid;grid-template-columns:1fr 1fr;gap:1rem}}
 @media(max-width:800px){{.grid{{grid-template-columns:1fr}}}} .msg{{background:#e8f3ec;padding:.6rem;border-radius:6px}}
-</style></head><body><header><b>📷 {title}</b><a href="/">Estado</a><a href="/live">En directo</a>
-<a href="/all">Todas</a><a href="/settings">Ajustes</a><a href="/ptz">PTZ</a><a href="/recordings">Grabaciones</a><a href="/config">Configuración</a>{selector}</header>
+</style></head><body><header><b>📷 {title}</b><a href="/">Status</a><a href="/live">Live</a>
+<a href="/all">All</a><a href="/settings">Settings</a><a href="/ptz">PTZ</a><a href="/recordings">Recordings</a><a href="/config">Configuration</a>{selector}</header>
 <main>{msg}{body}</main></body></html>"""
 
-QUICK = [  # (etiqueta, sección, ruta dentro de la tabla, tipo)
-    ("Espejo horizontal", "VideoImageControl", "0.Mirror", bool),
-    ("Voltear vertical", "VideoImageControl", "0.Flip", bool),
-    ("Detección de movimiento", "MotionDetect", "0.Enable", bool),
-    ("Grabar al detectar movimiento", "MotionDetect", "0.EventHandler.RecordEnable", bool),
-    ("Detección inteligente (SMD)", "SmartMotionDetect", "0.Enable", bool),
-    ("SMD: solo personas", "SmartMotionDetect", "0.ObjectTypes.Human", bool),
-    ("Audio en el flujo principal", "Encode", "0.MainFormat.0.AudioEnable", bool),
-    ("Sobrescribir SD cuando se llena", "MediaGlobal", "OverWrite", bool),
-    ("Nube Imou (VSP_PaaS)", "VSP_PaaS", "Enable", bool),
+QUICK = [  # (label, section, path within the table, type)
+    ("Horizontal mirror", "VideoImageControl", "0.Mirror", bool),
+    ("Vertical flip", "VideoImageControl", "0.Flip", bool),
+    ("Motion detection", "MotionDetect", "0.Enable", bool),
+    ("Record on motion detection", "MotionDetect", "0.EventHandler.RecordEnable", bool),
+    ("Smart motion detection (SMD)", "SmartMotionDetect", "0.Enable", bool),
+    ("SMD: people only", "SmartMotionDetect", "0.ObjectTypes.Human", bool),
+    ("Audio in main stream", "Encode", "0.MainFormat.0.AudioEnable", bool),
+    ("Overwrite SD when full", "MediaGlobal", "OverWrite", bool),
+    ("Imou cloud (VSP_PaaS)", "VSP_PaaS", "Enable", bool),
     ("P2P (T2UServer)", "T2UServer", "Enable", bool),
-    ("Zona horaria (1 = GMT+1)", "NTP", "TimeZone", int),
-    ("Volumen micrófono (0-100)", "AudioInputVolume", "0", int),
-    ("Nombre / ubicación (OSD)", "ChannelTitle", "0.Name", str),
-    ("Mostrar nombre en el vídeo", "VideoWidget", "0.ChannelTitle.EncodeBlend", bool),
-    ("Logo Imou en el vídeo", "VideoWidget", "0.CommonOsdEnable", bool),
-    ("Fecha y hora en el vídeo", "VideoWidget", "0.TimeTitle.EncodeBlend", bool),
+    ("Time zone (1 = GMT+1)", "NTP", "TimeZone", int),
+    ("Microphone volume (0-100)", "AudioInputVolume", "0", int),
+    ("Name / location (OSD)", "ChannelTitle", "0.Name", str),
+    ("Show name in video", "VideoWidget", "0.ChannelTitle.EncodeBlend", bool),
+    ("Imou logo in video", "VideoWidget", "0.CommonOsdEnable", bool),
+    ("Date and time in video", "VideoWidget", "0.TimeTitle.EncodeBlend", bool),
 ]
 
 
-SETTINGS_TABS = [("/settings", "Rápidos"), ("/image", "Imagen y vídeo"), ("/s/image_adv", "Imagen avanzada"),
-                 ("/s/recording", "Grabación"),
-                 ("/s/audio", "Sonido"), ("/s/maintenance", "Mantenimiento y avisos"), ("/s/upload", "Subida FTP"), ("/s/email", "Correo"),
-                 ("/s/deterrence", "Luz y sirena"),
-                 ("/s/security", "Seguridad"), ("/masks", "Máscaras"), ("/zones", "Zonas")]
+SETTINGS_TABS = [("/settings", "Quick"), ("/image", "Image & video"), ("/s/image_adv", "Advanced image"),
+                 ("/s/recording", "Recording"),
+                 ("/s/audio", "Sound"), ("/s/maintenance", "Maintenance & alerts"), ("/s/upload", "FTP upload"), ("/s/email", "Email"),
+                 ("/s/deterrence", "Light & siren"),
+                 ("/s/security", "Security"), ("/masks", "Masks"), ("/zones", "Zones")]
 
 
 def local_ip_towards(host: str) -> str:
-    """IP de este equipo tal como la ve la cámara (interfaz de salida hacia ella)."""
+    """This machine's IP as the camera sees it (outgoing interface towards it)."""
     import socket
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -86,10 +86,10 @@ def ip_allowed(ip: str, entries) -> bool:
 
 RESOLUTIONS = {"2560x1440": (2560, 1440), "1080P": (1920, 1080), "1_3M": (1280, 960), "720P": (1280, 720),
                "VGA": (640, 480), "640x360": (640, 360), "QVGA": (320, 240)}
-DAYNIGHT = [("Brightness", "Automático (según la luz)"), ("Color", "Siempre en color"),
-            ("BlackWhite", "Siempre en blanco y negro")]
-BACKLIGHT = [("Off", "Desactivado"), ("Backlight", "Compensación de contraluz (BLC)"),
-             ("GlareInhibition", "Antideslumbramiento (HLC)"), ("WideDynamic", "Amplio rango dinámico (WDR)")]
+DAYNIGHT = [("Brightness", "Automatic (based on light)"), ("Color", "Always in color"),
+            ("BlackWhite", "Always black and white")]
+BACKLIGHT = [("Off", "Off"), ("Backlight", "Backlight compensation (BLC)"),
+             ("GlareInhibition", "Glare inhibition (HLC)"), ("WideDynamic", "Wide dynamic range (WDR)")]
 
 
 def res_size(name: str) -> tuple[int, int]:
@@ -97,7 +97,7 @@ def res_size(name: str) -> tuple[int, int]:
         return RESOLUTIONS[name]
     m = re.fullmatch(r"(\d+)x(\d+)", name)
     if not m:
-        raise ValueError(f"resolución desconocida: {name}")
+        raise ValueError(f"unknown resolution: {name}")
     return int(m.group(1)), int(m.group(2))
 
 
@@ -170,10 +170,10 @@ class App:
         self.hosts = [hosts] if isinstance(hosts, str) else list(hosts)
         self.user, self.password = user, password
         self.backup_dir = Path(backup_dir)
-        self.lock = threading.Lock()  # una sesión DVRIP cada vez: la cámara admite pocas conexiones
+        self.lock = threading.Lock()  # one DVRIP session at a time: the camera supports few connections
         self.names: dict[str, str] = {}      # ip -> nombre (ChannelTitle)
         self.serials: dict[str, str] = {}    # serie -> ip
-        self.uninitialized: list[str] = []   # "MODELO SERIE (IP)" de cámaras sin contraseña
+        self.uninitialized: list[str] = []   # "MODEL SERIAL (IP)" of cameras without a password
 
     def label(self, host):
         n = self.names.get(host)
@@ -183,13 +183,13 @@ class App:
         try:
             with self.lock, self.client(host) as c:
                 self.names[host] = c.get_config("ChannelTitle")[0].get("Name") or ""
-        except Exception:  # noqa: BLE001 — sin nombre se muestra la IP
+        except Exception:  # noqa: BLE001 — without a name the IP is shown
             pass
 
     def rediscover(self):
-        """Una ronda de descubrimiento: añade cámaras nuevas y sigue cambios de IP (por número de serie).
-        Una cámara con cable y WiFi responde a veces por una IP y a veces por la otra: solo se cambia la IP
-        conocida si ha dejado de responder."""
+        """One discovery round: adds new cameras and follows IP changes (by serial number).
+        A camera with cable and WiFi sometimes answers on one IP and sometimes on the other: the known IP
+        is only changed if it has stopped responding."""
         from . import dhip
         found, uninit = {}, []
         for d in dhip.discover():
@@ -204,22 +204,22 @@ class App:
                 self.serials[serial] = ip
                 if ip not in self.hosts:
                     self.hosts.append(ip)
-                    print(f"[web] cámara nueva: {serial} en {ip}")
+                    print(f"[web] new camera: {serial} at {ip}")
                     self._fetch_name(ip)
             elif old != ip and not _port_open(old, 37777):
                 self.hosts[self.hosts.index(old)] = ip
                 self.serials[serial] = ip
                 self.names.pop(old, None)
                 self._fetch_name(ip)
-                print(f"[web] {serial} cambió de IP: {old} -> {ip}")
+                print(f"[web] {serial} changed IP: {old} -> {ip}")
 
     def start_rediscovery(self, every=300):
         def loop():
             while True:
                 try:
                     self.rediscover()
-                except Exception as e:  # noqa: BLE001 — un fallo de red no debe tumbar la web
-                    print(f"[web] descubrimiento falló: {e}")
+                except Exception as e:  # noqa: BLE001 — a network error must not take down the web UI
+                    print(f"[web] discovery failed: {e}")
                 time.sleep(every)
         threading.Thread(target=loop, daemon=True).start()
 
@@ -272,14 +272,14 @@ def make_handler(app: App, require_auth: bool):
                 sel = (f'<form action="/select" style="margin-left:auto"><select name="cam" onchange="this.form.submit()">'
                        f'{opts}</select></form>')
             if app.uninitialized:
-                m += ('<p class="msg">Cámara sin inicializar en la red: ' + esc(", ".join(app.uninitialized))
-                      + '. Ponle contraseña con <code>imou init MAC</code>.</p>')
+                m += ('<p class="msg">Camera not initialized on the network: ' + esc(", ".join(app.uninitialized))
+                      + '. Set a password with <code>imou init MAC</code>.</p>')
             path = urllib.parse.urlparse(self.path).path
             if path in dict(SETTINGS_TABS):
                 tabs = " · ".join(f"<b>{esc(l)}</b>" if p == path else f'<a href="{p}">{esc(l)}</a>'
                                   for p, l in SETTINGS_TABS)
                 body = f'<div class="card" style="padding:.6rem 1rem">{tabs}</div>' + body
-            self._send(PAGE.format(title=f"Cámara {esc(app.label(self.cam))}", body=body, msg=m, selector=sel))
+            self._send(PAGE.format(title=f"Camera {esc(app.label(self.cam))}", body=body, msg=m, selector=sel))
 
         def _redirect(self, to):
             self.send_response(303)
@@ -320,8 +320,8 @@ def make_handler(app: App, require_auth: bool):
                 elif u.path.startswith("/s/") and u.path[3:] in webforms.FORMS:
                     self.form_page(u.path[3:], q)
                 else:
-                    self._send("No encontrado", "text/plain", 404)
-            except Exception as e:  # mostrar el error en vez de cortar la conexión
+                    self._send("Not found", "text/plain", 404)
+            except Exception as e:  # show the error instead of dropping the connection
                 self._page(f'<div class="card bad">Error: {esc(str(e))}</div>')
 
         def status(self, q):
@@ -329,13 +329,13 @@ def make_handler(app: App, require_auth: bool):
                 ver = c.result("magicBox.getSoftwareVersion")["version"]
                 rows = {
                     "Modelo": c.result("magicBox.getDeviceType")["type"],
-                    "Número de serie": c.result("magicBox.getSerialNo")["sn"],
+                    "Serial number": c.result("magicBox.getSerialNo")["sn"],
                     "Firmware": f'{ver["Version"]} ({ver["BuildDate"]})',
-                    "Hora de la cámara": c.result("global.getCurrentTime")["time"],
+                    "Camera time": c.result("global.getCurrentTime")["time"],
                     "WiFi (SSID)": c.get_config("WLan")["wlan0"]["SSID"] or "—",
-                    "Señal WiFi": f'{c.result("netApp.getDevApInfo").get("rssi")} dBm',
-                    "Nube Imou": "activada" if c.get_config("VSP_PaaS")["Enable"] else "desactivada",
-                    "P2P": "activado" if c.get_config("T2UServer")["Enable"] else "desactivado",
+                    "WiFi signal": f'{c.result("netApp.getDevApInfo").get("rssi")} dBm',
+                    "Imou cloud": "enabled" if c.get_config("VSP_PaaS")["Enable"] else "disabled",
+                    "P2P": "enabled" if c.get_config("T2UServer")["Enable"] else "disabled",
                 }
                 ifs = c.result("netApp.getNetInterfaces")["netInterface"]
                 net = c.get_config("Network")
@@ -349,22 +349,22 @@ def make_handler(app: App, require_auth: bool):
                     tot, used = d["TotalBytes"], d["UsedBytes"]
                     storows += (f"<tr><td>{esc(s['Name'])}</td><td>{used/1e9:.1f} / {tot/1e9:.1f} GB "
                                 f"({100*used/max(tot,1):.0f}%)</td><td>{esc(s['State'])}</td></tr>")
-            body = ('<div class="grid"><div class="card"><h3>Dispositivo</h3><table>'
+            body = ('<div class="grid"><div class="card"><h3>Device</h3><table>'
                     + "".join(f"<tr><th>{esc(k)}</th><td>{esc(str(v))}</td></tr>" for k, v in rows.items())
                     + '</table><form method="post" action="/action"><p><button name="do" value="timesync">'
-                      'Sincronizar hora con este equipo</button> <button name="do" value="reboot" '
-                      'onclick="return confirm(\'¿Reiniciar la cámara?\')">Reiniciar</button></p></form></div>'
-                    + '<div class="card"><h3>Vista</h3><a href="/live"><img class="live" src="/snapshot.jpg"></a></div></div>'
-                    + f'<div class="card"><h3>Red</h3><table><tr><th>Interfaz</th><th>MAC</th><th>IP</th><th>Estado</th></tr>{ifrows}</table></div>'
-                    + f'<div class="card"><h3>Almacenamiento</h3><table>{storows or "<tr><td>Sin tarjeta</td></tr>"}</table></div>')
+                      'Sync time with this device</button> <button name="do" value="reboot" '
+                      'onclick="return confirm(\'Reboot the camera?\')">Reboot</button></p></form></div>'
+                    + '<div class="card"><h3>View</h3><a href="/live"><img class="live" src="/snapshot.jpg"></a></div></div>'
+                    + f'<div class="card"><h3>Network</h3><table><tr><th>Interface</th><th>MAC</th><th>IP</th><th>Status</th></tr>{ifrows}</table></div>'
+                    + f'<div class="card"><h3>Storage</h3><table>{storows or "<tr><td>No SD card</td></tr>"}</table></div>')
             self._page(body, q.get("msg", ""))
 
         def live(self, q):
             url = rtsp.live_url(self.cam)
-            body = ('<div class="card"><h3>En directo (foto cada 2 s, 640×480)</h3>'
+            body = ('<div class="card"><h3>Live (photo every 2 s, 640×480)</h3>'
                     '<img class="live" id="v" src="/snapshot.jpg">'
-                    f'<p>Vídeo completo (flujo principal, H.265) en VLC u otro reproductor: <code>{esc(url)}</code> '
-                    '(usuario admin + tu contraseña).</p></div>'
+                    f'<p>Full video (main stream, H.265) in VLC or another player: <code>{esc(url)}</code> '
+                    '(user admin + your password).</p></div>'
                     '<script>setInterval(()=>{document.getElementById("v").src="/snapshot.jpg?t="+Date.now()},2000)</script>')
             self._page(body)
 
@@ -390,21 +390,21 @@ def make_handler(app: App, require_auth: bool):
                     except Exception:
                         continue
                     if typ is bool:
-                        field = (f'<select name="f{i}"><option value="1"{" selected" if v else ""}>Sí</option>'
+                        field = (f'<select name="f{i}"><option value="1"{" selected" if v else ""}>Yes</option>'
                                  f'<option value="0"{"" if v else " selected"}>No</option></select>')
                     else:
                         field = f'<input name="f{i}" value="{esc(str(v))}">'
                     rows += f"<tr><td>{esc(label)}</td><td>{field}</td><td><code>{esc(sec)}.{esc(path)}</code></td></tr>"
-            body = (f'<div class="card"><h3>Ajustes rápidos</h3><form method="post" action="/settings">'
-                    f'<table>{rows}</table><p><button>Guardar cambios</button> '
-                    '(antes de cada cambio se guarda copia en local/backups)</p></form></div>')
+            body = (f'<div class="card"><h3>Quick settings</h3><form method="post" action="/settings">'
+                    f'<table>{rows}</table><p><button>Save changes</button> '
+                    '(a backup copy is saved in local/backups before each change)</p></form></div>')
             self._page(body, q.get("msg", ""))
 
         def recordings(self, q):
             day = q.get("day")
             rows = ""
             with app.lock, app.client(self.cam) as c:
-                if not day:  # hoy según la cámara (las grabaciones usan su hora local)
+                if not day:  # today according to the camera (recordings use its local time)
                     tz = c.get_config("NTP")["TimeZone"]
                     day = dvrip.camera_local_now(tz, dvrip.dst_active(c.get_config("Locales"), tz))[:10]
                 obj = c.instance("mediaFileFind.factory.create")
@@ -426,18 +426,18 @@ def make_handler(app: App, require_auth: bool):
                     c.call("mediaFileFind.destroy", None, obj)
             prev = (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
             nxt = (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
-            body = (f'<div class="card"><h3>Grabaciones del {esc(day)}</h3>'
+            body = (f'<div class="card"><h3>Recordings for {esc(day)}</h3>'
                     f'<p><a href="?day={prev}">◀ {prev}</a> · <a href="?day={nxt}">{nxt} ▶</a> · '
-                    f'<form style="display:inline"><input type="date" name="day" value="{esc(day)}"><button>Ir</button></form></p>'
-                    '<p>Ábrelas en VLC con la URL (usuario admin + contraseña), o guárdalas con '
+                    f'<form style="display:inline"><input type="date" name="day" value="{esc(day)}"><button>Go</button></form></p>'
+                    '<p>Open them in VLC with the URL (user admin + password), or save them with '
                     '<code>imou record salida.mp4 --path RUTA</code>.</p>'
-                    f'<table><tr><th>Inicio</th><th>Duración</th><th>Tamaño</th><th>Evento</th><th>RTSP</th></tr>'
-                    f'{rows or "<tr><td colspan=5>Sin grabaciones ese día</td></tr>"}</table></div>')
+                    f'<table><tr><th>Start</th><th>Duration</th><th>Size</th><th>Event</th><th>RTSP</th></tr>'
+                    f'{rows or "<tr><td colspan=5>No recordings that day</td></tr>"}</table></div>')
             self._page(body)
 
         def zones(self, q):
-            """Zonas de detección de movimiento: cuadrícula 22×18 sobre la imagen. Cada fila de Region es una
-            máscara de 22 bits; bit 0 = columna izquierda (convención Dahua)."""
+            """Motion detection zones: 22×18 grid over the image. Each Region row is a
+            22-bit mask; bit 0 = left column (Dahua convention)."""
             w = int(q.get("w", 0))
             with app.lock, app.client(self.cam) as c:
                 md = c.get_config("MotionDetect")[0]
@@ -447,26 +447,25 @@ def make_handler(app: App, require_auth: bool):
             cells = "".join(f'<div class="z{" on" if rows[r] >> col & 1 else ""}"></div>'
                             for r in range(18) for col in range(22))
             tabs = " ".join(
-                (f"<b>{esc(x.get('Name', f'Zona {i+1}'))}</b>" if i == w else
-                 f'<a href="/zones?w={i}">{esc(x.get("Name", f"Zona {i+1}"))}</a>')
+                (f"<b>{esc(x.get('Name', f'Zone {i+1}'))}</b>" if i == w else
+                 f'<a href="/zones?w={i}">{esc(x.get("Name", f"Zone {i+1}"))}</a>')
                 + (" ●" if any(x["Region"]) else "") for i, x in enumerate(wins))
-            body = f"""<div class="card"><h3>Zonas de detección de movimiento</h3>
-<p>{tabs} &nbsp;·&nbsp; Detección: <b class="{'ok' if md.get('Enable') else 'bad'}">
-{'activada' if md.get('Enable') else 'desactivada'}</b>. Pulsa o arrastra sobre la imagen para marcar las celdas
-que vigila esta zona (rojo = vigilada). ● = zona con celdas.</p>
+            body = f"""<div class="card"><h3>Motion detection zones</h3>
+<p>{tabs} &nbsp;·&nbsp; Detection: <b class="{'ok' if md.get('Enable') else 'bad'}">
+{'enabled' if md.get('Enable') else 'disabled'}</b>. Click or drag over the image to mark the cells this zone watches (red = watched). ● = zone with cells.</p>
 <div style="position:relative;display:inline-block;max-width:100%">
 <img class="live" src="/snapshot.jpg" style="display:block;width:100%;min-width:320px">
 <div id="g" style="position:absolute;inset:0;display:grid;grid-template-columns:repeat(22,1fr);
 grid-template-rows:repeat(18,1fr);user-select:none;touch-action:none">{cells}</div></div>
 <form method="post" action="/zones?w={w}" onsubmit="pack()">
-<p><button type="button" onclick="all_(1)">Todo</button> <button type="button" onclick="all_(0)">Nada</button>
-<button type="button" onclick="inv()">Invertir</button></p>
-<p>Sensibilidad (0-100, más = detecta cambios más pequeños)
+<p><button type="button" onclick="all_(1)">All</button> <button type="button" onclick="all_(0)">None</button>
+<button type="button" onclick="inv()">Invert</button></p>
+<p>Sensitivity (0-100, higher = detects smaller changes)
 <input name="Sensitive" type="number" min="0" max="100" value="{int(win.get('Sensitive', 60))}">
-&nbsp; Umbral (% de área que debe cambiar, 0-100)
+&nbsp; Threshold (% of area that must change, 0-100)
 <input name="Threshold" type="number" min="0" max="100" value="{int(win.get('Threshold', 8))}"></p>
-<input type="hidden" name="rows" id="rows"><p><button>Guardar zona</button>
-(se guarda copia de MotionDetect en local/backups)</p></form></div>
+<input type="hidden" name="rows" id="rows"><p><button>Save zone</button>
+(a copy of MotionDetect is saved in local/backups)</p></form></div>
 <style>.z{{border:1px solid #fff3}} .z.on{{background:#e5393566}}</style>
 <script>
 const cs=[...document.querySelectorAll('#g .z')];let paint=null;
@@ -490,14 +489,14 @@ document.getElementById('rows').value=JSON.stringify(r)}}
                     info = p.info()
                     try:
                         presets = p.presets()
-                    except Exception:  # noqa: BLE001 — muchas cámaras no tienen presets
+                    except Exception:  # noqa: BLE001 — many cameras have no presets
                         presets = []
             except Exception as e:  # noqa: BLE001
-                self._page(f'<div class="card"><h3>PTZ</h3><p class="bad">Sin PTZ: {esc(str(e))}</p></div>')
+                self._page(f'<div class="card"><h3>PTZ</h3><p class="bad">No PTZ: {esc(str(e))}</p></div>')
                 return
-            fixed = info.get("vía") == "onvif" and not info.get("presets_max") and not info.get("zoom")
-            warn = ('<p class="bad">Parece una cámara <b>fija</b>: expone un PTZ ONVIF genérico sin motor. '
-                    'Los botones no harán nada.</p>' if fixed else "")
+            fixed = info.get("via") == "onvif" and not info.get("presets_max") and not info.get("zoom")
+            warn = ('<p class="bad">Looks like a <b>fixed</b> camera: it exposes a generic ONVIF PTZ with no motor. '
+                    'The buttons will do nothing.</p>' if fixed else "")
             b = lambda d, label: (f'<button name="dir" value="{d}" style="width:3.2rem;height:3.2rem;'  # noqa: E731
                                   f'font-size:1.3rem">{label}</button>')
             pad = (f'<form method="post" action="/ptz"><input type="hidden" name="do" value="move">'
@@ -506,46 +505,46 @@ document.getElementById('rows').value=JSON.stringify(r)}}
                    f'<span></span>{b("right","→")}{b("downleft","↙")}{b("down","↓")}{b("downright","↘")}</div>'
                    f'<p><button name="dir" value="zoomin">Zoom +</button> '
                    f'<button name="dir" value="zoomout">Zoom −</button></p>'
-                   f'<p>Velocidad <input name="speed" type="number" step="0.1" min="0.1" max="1" value="0.5"> '
-                   f'Duración (s) <input name="seconds" type="number" step="0.1" min="0.1" max="5" value="0.5"></p>'
+                   f'<p>Speed <input name="speed" type="number" step="0.1" min="0.1" max="1" value="0.5"> '
+                   f'Duration (s) <input name="seconds" type="number" step="0.1" min="0.1" max="5" value="0.5"></p>'
                    f'</form>')
             plist = "".join(
                 f'<form method="post" action="/ptz" style="display:inline"><input type="hidden" name="do" '
-                f'value="goto"><button name="preset" value="{esc(str(x["id"]))}">{esc(x["nombre"] or str(x["id"]))}'
-                f'</button></form> ' for x in presets) or "<i>ninguno</i>"
+                f'value="goto"><button name="preset" value="{esc(str(x["id"]))}">{esc(x["name"] or str(x["id"]))}'
+                f'</button></form> ' for x in presets) or "<i>none</i>"
             save = ('<form method="post" action="/ptz"><input type="hidden" name="do" value="save">'
-                    'Guardar posición actual como preset nº <input name="preset" type="number" min="1" max="255" '
-                    'value="1" style="width:5rem"> nombre <input name="name"> <button>Guardar</button></form>')
-            body = (f'<div class="grid"><div class="card"><h3>PTZ (vía {esc(info.get("vía", "?"))})</h3>{warn}{pad}'
-                    f'<h4>Posiciones guardadas</h4><p>{plist}</p>{save}</div>'
+                    'Save current position as preset no. <input name="preset" type="number" min="1" max="255" '
+                    'value="1" style="width:5rem"> name <input name="name"> <button>Save</button></form>')
+            body = (f'<div class="grid"><div class="card"><h3>PTZ (via {esc(info.get("via", "?"))})</h3>{warn}{pad}'
+                    f'<h4>Saved positions</h4><p>{plist}</p>{save}</div>'
                     f'<div class="card"><img class="live" id="v" src="/snapshot.jpg"></div></div>'
                     '<script>setInterval(()=>{document.getElementById("v").src="/snapshot.jpg?"+Date.now()},1500)</script>')
             self._page(body, q.get("msg", ""))
 
-        # ---------------------------------------------------------------- Todas
+        # ---------------------------------------------------------------- All
         def all_cams(self, q):
             from .cli import health_check
             cards = ""
             for h in list(app.hosts):
                 with app.lock:
                     r = health_check(h, app.user, app.password)
-                ok = not r["problemas"]
+                ok = not r["problems"]
                 estado = ('<b class="ok">OK</b>' if ok else
-                          '<b class="bad">' + "<br>".join(esc(p) for p in r["problemas"]) + "</b>")
-                datos = "<br>".join(f"{esc(k)}: {esc(str(v))}" for k, v in r["datos"].items())
+                          '<b class="bad">' + "<br>".join(esc(p) for p in r["problems"]) + "</b>")
+                datos = "<br>".join(f"{esc(k)}: {esc(str(v))}" for k, v in r["data"].items())
                 back = urllib.parse.quote("/live")
-                cards += (f'<div class="card"><h3 style="margin-top:0">{esc(r["nombre"])} '
+                cards += (f'<div class="card"><h3 style="margin-top:0">{esc(r["name"])} '
                           f'<small style="color:#888">{esc(h)}</small></h3>'
                           f'<a href="/select?cam={esc(h)}&back={back}"><img class="live" '
                           f'src="/snapshot.jpg?cam={esc(h)}&t={time.time():.0f}"></a>'
                           f'<p>{estado}</p><p style="font-size:.85rem;color:#555">{datos}</p>'
-                          f'<p><a href="/select?cam={esc(h)}&back=/">Abrir</a></p></div>')
+                          f'<p><a href="/select?cam={esc(h)}&back=/">Open</a></p></div>')
             body = ('<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem">'
-                    f'{cards}</div><p style="color:#666">Mismas comprobaciones que <code>imou health</code>: hora, NTP, '
-                    'horario de verano, microSD, nube/P2P y detección.</p>')
+                    f'{cards}</div><p style="color:#666">Same checks as <code>imou health</code>: time, NTP, '
+                    'daylight saving, microSD, cloud/P2P and detection.</p>')
             self._page(body, q.get("msg", ""))
 
-        # ------------------------------------------------------- Imagen y vídeo
+        # ------------------------------------------------------- Image and video
         def _image_state(self, c):
             pd = c.result("magicBox.getProductDefinition")["definition"]
             lim = pd.get("EncodingResolutionLimit") or [list(RESOLUTIONS)[:4], list(RESOLUTIONS)[4:]]
@@ -589,52 +588,52 @@ document.getElementById('rows').value=JSON.stringify(r)}}
             fps = [(f, str(f)) for f in range(1, 26)]
             chk = lambda n, v: f'<input type="checkbox" name="{n}" value="1"{" checked" if v else ""}>'  # noqa: E731
             body = f"""<form method="post" action="/image"><div class="grid">
-<div class="card"><h3>Imagen</h3><table>
-<tr><td>Brillo</td><td>{rng("c_Brightness", col["Brightness"])}</td></tr>
-<tr><td>Contraste</td><td>{rng("c_Contrast", col["Contrast"])}</td></tr>
-<tr><td>Saturación</td><td>{rng("c_Saturation", col["Saturation"])}</td></tr>
-<tr><td>Nitidez</td><td>{rng("s_Sharpness", sh["Sharpness"])}</td></tr>
-<tr><td>Día / noche</td><td>{sel("dn_Mode", dn["Mode"], DAYNIGHT)}</td></tr>
-<tr><td>Sensibilidad día/noche</td><td>{sel("dn_Sensitivity", dn["Sensitivity"], [(1, "1 baja"), (2, "2 media"), (3, "3 alta")])}</td></tr>
-<tr><td>Retardo del cambio (s)</td><td>{sel("dn_Delay", dn["Delay"], [(d, str(d)) for d in range(2, 11)])}</td></tr>
-<tr><td>Contraluz</td><td>{sel("bl_Mode", bl["Mode"], BACKLIGHT)}</td></tr>
-<tr><td>Espejo / volteo</td><td>{chk("ic_Mirror", ic["Mirror"])} espejo &nbsp; {chk("ic_Flip", ic["Flip"])} volteo</td></tr>
-</table><p style="color:#666;font-size:.85rem">Perfil de imagen activo: {p} (VideoInMode). Los valores de fábrica son 50.</p></div>
-<div class="card"><h3>Vídeo</h3><table>
-<tr><th colspan="2">Flujo principal (grabación, RTSP subtype=0)</th></tr>
-<tr><td>Resolución</td><td>{sel("m_res", cur_main, res_opts(st["pd_main"]))}</td></tr>
-<tr><td>Fotogramas/s</td><td>{sel("m_fps", mv["FPS"], fps)}</td></tr>
-<tr><td>Tasa de bits</td><td>{sel("m_br", mv["BitRate"], brs_main)}</td></tr>
-<tr><td>Control</td><td>{sel("m_brc", mv["BitRateControl"], [("CBR", "CBR (constante)"), ("VBR", "VBR (variable)")])}</td></tr>
-<tr><td>Códec</td><td>{sel("m_codec", mv["Compression"], [("H.265", "H.265 (menos espacio)"), ("H.264", "H.264 (más compatible)")])}</td></tr>
-<tr><th colspan="2">Flujo secundario (vista rápida, subtype=1)</th></tr>
-<tr><td>Resolución</td><td>{sel("e_res", cur_extra, res_opts(st["pd_extra"]))}</td></tr>
-<tr><td>Fotogramas/s</td><td>{sel("e_fps", ev["FPS"], fps)}</td></tr>
-<tr><td>Tasa de bits</td><td>{sel("e_br", ev["BitRate"], brs_extra)}</td></tr>
-</table><p style="color:#666;font-size:.85rem">Más resolución y tasa de bits = mejor imagen pero la microSD guarda
-menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
-<p><button>Guardar</button> (copia de cada sección en local/backups; se relee y se avisa si la cámara ajusta algo)</p></form>"""
+<div class="card"><h3>Image</h3><table>
+<tr><td>Brightness</td><td>{rng("c_Brightness", col["Brightness"])}</td></tr>
+<tr><td>Contrast</td><td>{rng("c_Contrast", col["Contrast"])}</td></tr>
+<tr><td>Saturation</td><td>{rng("c_Saturation", col["Saturation"])}</td></tr>
+<tr><td>Sharpness</td><td>{rng("s_Sharpness", sh["Sharpness"])}</td></tr>
+<tr><td>Day / night</td><td>{sel("dn_Mode", dn["Mode"], DAYNIGHT)}</td></tr>
+<tr><td>Day/night sensitivity</td><td>{sel("dn_Sensitivity", dn["Sensitivity"], [(1, "1 low"), (2, "2 medium"), (3, "3 high")])}</td></tr>
+<tr><td>Switch delay (s)</td><td>{sel("dn_Delay", dn["Delay"], [(d, str(d)) for d in range(2, 11)])}</td></tr>
+<tr><td>Backlight</td><td>{sel("bl_Mode", bl["Mode"], BACKLIGHT)}</td></tr>
+<tr><td>Mirror / flip</td><td>{chk("ic_Mirror", ic["Mirror"])} mirror &nbsp; {chk("ic_Flip", ic["Flip"])} flip</td></tr>
+</table><p style="color:#666;font-size:.85rem">Active image profile: {p} (VideoInMode). Factory values are 50.</p></div>
+<div class="card"><h3>Video</h3><table>
+<tr><th colspan="2">Main stream (recording, RTSP subtype=0)</th></tr>
+<tr><td>Resolution</td><td>{sel("m_res", cur_main, res_opts(st["pd_main"]))}</td></tr>
+<tr><td>Frames/s</td><td>{sel("m_fps", mv["FPS"], fps)}</td></tr>
+<tr><td>Bitrate</td><td>{sel("m_br", mv["BitRate"], brs_main)}</td></tr>
+<tr><td>Control</td><td>{sel("m_brc", mv["BitRateControl"], [("CBR", "CBR (constant)"), ("VBR", "VBR (variable)")])}</td></tr>
+<tr><td>Codec</td><td>{sel("m_codec", mv["Compression"], [("H.265", "H.265 (less space)"), ("H.264", "H.264 (more compatible)")])}</td></tr>
+<tr><th colspan="2">Sub stream (quick view, subtype=1)</th></tr>
+<tr><td>Resolution</td><td>{sel("e_res", cur_extra, res_opts(st["pd_extra"]))}</td></tr>
+<tr><td>Frames/s</td><td>{sel("e_fps", ev["FPS"], fps)}</td></tr>
+<tr><td>Bitrate</td><td>{sel("e_br", ev["BitRate"], brs_extra)}</td></tr>
+</table><p style="color:#666;font-size:.85rem">Higher resolution and bitrate = better image but the microSD holds
+fewer hours. Changing the video restarts the stream for a few seconds.</p></div></div>
+<p><button>Save</button> (a copy of each section is saved in local/backups; it is re-read and a notice is shown if the camera adjusts anything)</p></form>"""
             self._page(body, q.get("msg", ""))
 
-        # -------------------------------------------------------------- Máscaras
+        # -------------------------------------------------------------- Masks
         def masks(self, q):
             with app.lock, app.client(self.cam) as c:
                 covers = c.get_config("VideoWidget")[0]["Covers"]
             data = [{"en": bool(cv.get("EncodeBlend")), "r": cv.get("Rect", [0, 0, 0, 0])} for cv in covers]
             radios = " ".join(f'<label><input type="radio" name="sel" value="{i}"{" checked" if i == 0 else ""}> '
-                              f'Máscara {i + 1}</label> <label><input type="checkbox" id="en{i}"> activa</label> '
+                              f'Mask {i + 1}</label> <label><input type="checkbox" id="en{i}"> active</label> '
                               f'&nbsp;&nbsp;' for i in range(len(covers)))
-            body = ('<div class="card"><h3>Máscaras de privacidad</h3>'
-                    '<p>Elige una máscara y <b>arrastra sobre la imagen</b> para dibujar el rectángulo que se tapará '
-                    'en el vídeo y las grabaciones. Desmarca "activa" para quitarla.</p>'
+            body = ('<div class="card"><h3>Privacy masks</h3>'
+                    '<p>Choose a mask and <b>drag over the image</b> to draw the rectangle to be hidden '
+                    'in the video and recordings. Uncheck "active" to remove it.</p>'
                     f'<p>{radios}</p>'
                     '<div id="box" style="position:relative;display:inline-block;max-width:100%;cursor:crosshair;'
                     'user-select:none;touch-action:none"><img class="live" src="/snapshot.jpg" '
                     'style="display:block;width:100%;min-width:320px" draggable="false"></div>'
                     '<form method="post" action="/masks" onsubmit="pack()"><input type="hidden" name="covers" '
-                    'id="covers"><p><button>Guardar máscaras</button> (copia de VideoWidget en local/backups)</p></form>'
-                    '<p style="color:#666;font-size:.85rem">La vista previa es la foto ONVIF: en algunos modelos '
-                    '(IPC-F42) esa foto no lleva los textos ni las máscaras aunque sí salgan en el vídeo.</p></div>'
+                    'id="covers"><p><button>Save masks</button> (a copy of VideoWidget is saved in local/backups)</p></form>'
+                    '<p style="color:#666;font-size:.85rem">The preview is the ONVIF snapshot: on some models '
+                    '(IPC-F42) that snapshot does not include the text or masks even though they appear in the video.</p></div>'
                     '<script>const M=' + json.dumps(data) + ';' + MASKS_JS + '</script>')
             self._page(body, q.get("msg", ""))
 
@@ -654,18 +653,18 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
                 if af and af.get("Enable") and af != tables["AccessFilter"]:
                     me = local_ip_towards(self.cam)
                     if not ip_allowed(me, af.get("TrustList", [])):
-                        raise ValueError(f"No activo la lista: no incluye la IP de este equipo ({me}) y "
-                                         "perderías el acceso. Añádela a la lista.")
+                        raise ValueError(f"Not enabling the list: it does not include this machine's IP ({me}) and "
+                                         "you would lose access. Add it to the list.")
                 changed = [s for s in new if new[s] != tables[s]]
                 for s in changed:
                     app.backup(s, tables[s])
                     c.set_config(s, new[s])
                 adjusted = [s for s in changed if c.get_config(s) != new[s]]
             if not changed:
-                return "Sin cambios"
-            msg = "Guardado: " + ", ".join(changed)
+                return "No changes"
+            msg = "Saved: " + ", ".join(changed)
             if adjusted:
-                msg += ". OJO: la cámara ajustó valores en " + ", ".join(adjusted) + " (revisa la página)"
+                msg += ". NOTE: the camera adjusted values in " + ", ".join(adjusted) + " (check the page)"
             return msg
 
         def config(self, q):
@@ -678,11 +677,11 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
                     t = c.get_config(name)
                 editor = (f'<form method="post" action="/config?name={esc(name)}"><textarea name="json">'
                           f'{esc(json.dumps(t, indent=2, ensure_ascii=False))}</textarea>'
-                          '<p><button onclick="return confirm(\'¿Guardar en la cámara?\')">Guardar en la cámara</button> '
-                          '(se guarda copia previa en local/backups)</p></form>')
-            body = (f'<div class="card"><h3>Editor de configuración (avanzado)</h3><form>'
-                    f'<select name="name">{opts}</select> <button>Abrir</button></form>{editor}'
-                    '<p>Ojo: aquí se ven las claves WiFi y otros secretos en claro.</p></div>')
+                          '<p><button onclick="return confirm(\'Save to the camera?\')">Save to the camera</button> '
+                          '(a backup copy is saved in local/backups first)</p></form>')
+            body = (f'<div class="card"><h3>Configuration editor (advanced)</h3><form>'
+                    f'<select name="name">{opts}</select> <button>Open</button></form>{editor}'
+                    '<p>Warning: WiFi keys and other secrets are shown here in plain text.</p></div>')
             self._page(body, q.get("msg", ""))
 
         # -- POST
@@ -690,12 +689,12 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
             def num(k, lo, hi):
                 v = int(f[k])
                 if not lo <= v <= hi:
-                    raise ValueError(f"{k} fuera de {lo}-{hi}")
+                    raise ValueError(f"{k} out of range {lo}-{hi}")
                 return v
 
             def choice(k, options):
                 if f[k] not in options:
-                    raise ValueError(f"valor no válido para {k}: {f[k]}")
+                    raise ValueError(f"invalid value for {k}: {f[k]}")
                 return f[k]
 
             with app.lock, app.client(self.cam) as c:
@@ -719,10 +718,10 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
                 ev0 = enc["ExtraFormat"][0]["Video"]
                 m_res = f["m_res"]
                 if m_res not in st["pd_main"] and m_res != res_name(mv0["Width"], mv0["Height"], st["pd_main"]):
-                    raise ValueError(f"resolución principal no admitida: {m_res}")
+                    raise ValueError(f"main resolution not supported: {m_res}")
                 e_res = f["e_res"]
                 if e_res not in st["pd_extra"] and e_res != res_name(ev0["Width"], ev0["Height"], st["pd_extra"]):
-                    raise ValueError(f"resolución secundaria no admitida: {e_res}")
+                    raise ValueError(f"sub resolution not supported: {e_res}")
                 main = {"FPS": num("m_fps", 1, 25), "BitRate": num("m_br", 64, st["maxbr"]),
                         "BitRateControl": choice("m_brc", ["CBR", "VBR"]), "Compression": choice("m_codec", ["H.265", "H.264"])}
                 extra = {"FPS": num("e_fps", 1, 25), "BitRate": num("e_br", 32, 2048)}
@@ -744,10 +743,10 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
                     if c.get_config(n) != new[n]:
                         adjusted.append(n)
             if not changed:
-                return "Sin cambios"
-            msg = "Guardado: " + ", ".join(changed)
+                return "No changes"
+            msg = "Saved: " + ", ".join(changed)
             if adjusted:
-                msg += ". OJO: la cámara ajustó valores en " + ", ".join(adjusted) + " (revisa la página)"
+                msg += ". NOTE: the camera adjusted values in " + ", ".join(adjusted) + " (check the page)"
             return msg
 
         def do_POST(self):
@@ -778,7 +777,7 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
                                 changed.append((sec, label))
                         for sec in {s for s, _ in changed}:
                             c.set_config(sec, tables[sec])
-                    msg = ("Guardado: " + ", ".join(l for _, l in changed)) if changed else "Sin cambios"
+                    msg = ("Saved: " + ", ".join(l for _, l in changed)) if changed else "No changes"
                     self._redirect("/settings?msg=" + urllib.parse.quote(msg))
                 elif u.path == "/image":
                     msg = self._save_image(f)
@@ -789,21 +788,21 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
                         vw = c.get_config("VideoWidget")
                         covers = vw[0]["Covers"]
                         if not isinstance(covers_in, list) or len(covers_in) != len(covers):
-                            raise ValueError("número de máscaras incorrecto")
+                            raise ValueError("wrong number of masks")
                         for cv, m in zip(covers, covers_in):
                             r = [int(x) for x in m["r"]]
                             if len(r) != 4 or not all(0 <= x <= 8191 for x in r):
-                                raise ValueError("rectángulo fuera de 0-8191")
+                                raise ValueError("rectangle out of 0-8191")
                             en = bool(m["en"]) and r[2] > r[0] and r[3] > r[1]
                             cv["Rect"], cv["EncodeBlend"], cv["PreviewBlend"] = r, en, en
                         old = c.get_config("VideoWidget")
                         if old != vw:
                             app.backup("VideoWidget", old)
                             c.set_config("VideoWidget", vw)
-                            msg = "Máscaras guardadas: " + (", ".join(
-                                str(i + 1) for i, cv in enumerate(covers) if cv["EncodeBlend"]) or "ninguna activa")
+                            msg = "Masks saved: " + (", ".join(
+                                str(i + 1) for i, cv in enumerate(covers) if cv["EncodeBlend"]) or "none active")
                         else:
-                            msg = "Sin cambios"
+                            msg = "No changes"
                     self._redirect("/masks?msg=" + urllib.parse.quote(msg))
                 elif u.path == "/ptz":
                     from . import ptz as ptzmod
@@ -813,52 +812,52 @@ menos horas. Cambiar el vídeo reinicia el flujo unos segundos.</p></div></div>
                             sp = min(1.0, max(0.1, float(f.get("speed", 0.5))))
                             sec = min(5.0, max(0.1, float(f.get("seconds", 0.5))))
                             p.move(f["dir"], sp, sec)
-                            msg = f"Movido {f['dir']}"
+                            msg = f"Moved {f['dir']}"
                         elif do == "goto":
-                            p.goto(f["preset"]); msg = f"Yendo a {f['preset']}"
+                            p.goto(f["preset"]); msg = f"Going to {f['preset']}"
                         elif do == "save":
-                            p.save(int(f["preset"]), f.get("name", "")); msg = f"Guardado preset {f['preset']}"
+                            p.save(int(f["preset"]), f.get("name", "")); msg = f"Saved preset {f['preset']}"
                         else:
-                            msg = "Acción desconocida"
+                            msg = "Unknown action"
                     self._redirect("/ptz?msg=" + urllib.parse.quote(msg))
                 elif u.path == "/zones":
                     w = int(q.get("w", 0))
                     rows = json.loads(f["rows"])
                     if (not isinstance(rows, list) or len(rows) != 18
                             or not all(isinstance(v, int) and 0 <= v < 1 << 22 for v in rows)):
-                        raise ValueError("cuadrícula no válida")
+                        raise ValueError("invalid grid")
                     sens, thr = int(f["Sensitive"]), int(f["Threshold"])
                     if not (0 <= sens <= 100 and 0 <= thr <= 100):
-                        raise ValueError("sensibilidad/umbral fuera de 0-100")
+                        raise ValueError("sensitivity/threshold out of 0-100")
                     with app.lock, app.client(self.cam) as c:
                         md = c.get_config("MotionDetect")
                         app.backup("MotionDetect", json.loads(json.dumps(md)))
                         win = md[0]["MotionDetectWindow"][w]
                         win["Region"], win["Sensitive"], win["Threshold"] = rows, sens, thr
                         c.set_config("MotionDetect", md)
-                    self._redirect(f"/zones?w={w}&msg=" + urllib.parse.quote("Zona guardada"))
+                    self._redirect(f"/zones?w={w}&msg=" + urllib.parse.quote("Zone saved"))
                 elif u.path == "/config":
                     name = q["name"]
                     new = json.loads(f["json"])
                     with app.lock, app.client(self.cam) as c:
                         app.backup(name, c.get_config(name))
                         c.set_config(name, new)
-                    self._redirect(f"/config?name={urllib.parse.quote(name)}&msg=Guardado")
+                    self._redirect(f"/config?name={urllib.parse.quote(name)}&msg=Saved")
                 elif u.path == "/action":
                     with app.lock, app.client(self.cam) as c:
                         if f.get("do") == "timesync":
                             tz = c.get_config("NTP")["TimeZone"]
                             t = dvrip.camera_local_now(tz, dvrip.dst_active(c.get_config("Locales"), tz))
                             r = c.call("global.setCurrentTime", {"time": t, "tolerance": 5})
-                            msg = f"Hora enviada: {t} ({'OK' if r.get('result') else r.get('error')})"
+                            msg = f"Time sent: {t} ({'OK' if r.get('result') else r.get('error')})"
                         elif f.get("do") == "reboot":
                             c.call("magicBox.reboot")
-                            msg = "Reiniciando la cámara (tarda ~1 min)"
+                            msg = "Rebooting the camera (takes ~1 min)"
                         else:
-                            msg = "Acción desconocida"
+                            msg = "Unknown action"
                     self._redirect("/?msg=" + urllib.parse.quote(msg))
                 else:
-                    self._send("No encontrado", "text/plain", 404)
+                    self._send("Not found", "text/plain", 404)
             except Exception as e:
                 self._page(f'<div class="card bad">Error: {esc(str(e))}</div>')
 
@@ -875,7 +874,7 @@ def serve(hosts, user, password, bind="127.0.0.1", port=8080, serials=None, redi
     host = ", ".join(app.hosts)
     require_auth = bind not in ("127.0.0.1", "localhost", "::1")
     srv = ThreadingHTTPServer((bind, port), make_handler(app, require_auth))
-    print(f"Interfaz web en http://{bind}:{port}/  (cámara {host})" + ("  [requiere usuario/contraseña]" if require_auth else ""))
+    print(f"Web UI at http://{bind}:{port}/  (camera {host})" + ("  [requires user/password]" if require_auth else ""))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

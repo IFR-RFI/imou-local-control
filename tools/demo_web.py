@@ -1,10 +1,10 @@
-"""Modo demo: la interfaz web real con tres cámaras simuladas, sin red ni cámaras.
+"""Demo mode: the real web UI with three simulated cameras, no network or cameras needed.
 
     python3 tools/demo_web.py            # → http://127.0.0.1:8090
 
-Las respuestas salen de `tools/demo/fixture.json`: llamadas DVRIP grabadas de cámaras reales (una fija, una con
-foco y una motorizada) con números de serie, MAC, IPs y contraseñas sustituidos. Los cambios que se guarden
-quedan solo en memoria. Sirve para probar la web y para las capturas del README.
+Responses come from `tools/demo/fixture.json`: DVRIP calls recorded from real cameras (one fixed, one with
+focus and one motorized) with serial numbers, MACs, IPs and passwords replaced. Saved changes stay in memory
+only. Used to test the web UI and for the README screenshots.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from imoulocal import dhip, dvrip, onvif, web  # noqa: E402
 
 FIXTURE = json.loads((HERE / "demo" / "fixture.json").read_text())
 IMAGES = {host: HERE / "demo" / f"cam{i + 1}.jpg" for i, host in enumerate(FIXTURE)}
-# Órdenes que en la demo se dan por buenas aunque no se grabaran (mover la PTZ, etc.)
+# Commands accepted in the demo even if they were not recorded (moving the PTZ, etc.)
 ACCEPT = ("ptz.start", "ptz.stop", "ptz.moveAbsolutely", "ptz.moveContinuously", "ptz.stopMove",
           "configManager.setConfig", "global.setCurrentTime")
 
@@ -41,7 +41,7 @@ STATES = {h: _State(h) for h in FIXTURE}
 
 
 class FakeClient(dvrip.Client):
-    """Igual que dvrip.Client, pero responde con lo grabado en lugar de hablar con una cámara."""
+    """Same as dvrip.Client, but replies with the recorded data instead of talking to a camera."""
 
     def __init__(self, host, user="admin", password="", *a, **kw):
         self.host, self.user, self.password = host, user, password
@@ -50,7 +50,7 @@ class FakeClient(dvrip.Client):
 
     def connect(self):
         if self.state is None:
-            raise ConnectionError(f"{self.host}: no es una cámara de la demo")
+            raise ConnectionError(f"{self.host}: not a demo camera")
         return self
 
     def close(self):
@@ -65,7 +65,7 @@ class FakeClient(dvrip.Client):
             if method == "configManager.setConfig":
                 st.tables[params["name"]] = copy.deepcopy(params["table"])
                 return {"result": True, "params": None}
-            if method == "global.getCurrentTime":  # la hora grabada estaría desfasada: dar la actual
+            if method == "global.getCurrentTime":  # the recorded time would be stale: return the current one
                 tz = st.tables["NTP"]["TimeZone"]
                 now = dvrip.camera_local_now(tz, dvrip.dst_active(st.tables["Locales"], tz))
                 return {"result": True, "params": {"time": now}}
@@ -79,7 +79,7 @@ class FakeClient(dvrip.Client):
                 return copy.deepcopy(near[-1]["response"])
             if method in ACCEPT:
                 return {"result": True, "params": None}
-            return {"result": False, "error": {"code": 268632064, "message": "no disponible en la demo"}}
+            return {"result": False, "error": {"code": 268632064, "message": "not available in the demo"}}
 
 
 def fake_snapshot(host, user, password, path, *a, **kw):
@@ -92,8 +92,8 @@ def main(port: int = 8090):
     onvif.snapshot = fake_snapshot
     dhip.discover = lambda *a, **kw: []
     web._port_open = lambda *a, **kw: True
-    web.App.backup = lambda self, name, table: None  # la demo no escribe copias en disco
-    print("Modo demo: cámaras simuladas", ", ".join(FIXTURE))
+    web.App.backup = lambda self, name, table: None  # the demo does not write backups to disk
+    print("Demo mode: simulated cameras", ", ".join(FIXTURE))
     web.serve(list(FIXTURE), "admin", "demo", port=port)
 
 

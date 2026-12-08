@@ -47,7 +47,7 @@ Audio: `AudioInput` `AudioInputVolume` `AudioOutputVolume`
 Cloud / platforms: `VSP_PaaS` (Imou/Lechange cloud) `T2UServer` (P2P) `VSP_GAYS` (GB28181) `VSP_CGI`
 System: `General` (login lockout) `AutoMaintain` (scheduled reboot)
 
-`TimeSection`: per-weekday list of 6 slots `"MÁSCARA HH:MM:SS-HH:MM:SS"` (MÁSCARA = mask); the mask is
+`TimeSection`: per-weekday list of 6 slots `"MASK HH:MM:SS-HH:MM:SS"`; the mask is
 recording/event-type bits (on this camera `393222` = 0x60006 in `Record` and `Snap`).
 
 ## Device facts
@@ -112,8 +112,8 @@ walking by (IPC-F42, 2026-12-08):
 | `ptz.listMethod` | start, stop, getCurrentProtocolCaps, factory.instance, moveAbsolutely, moveContinuously, stopMove, getStatus | same without getStatus |
 | Position | `getStatus` → `Position "giro,incl,zoom"` (pan,tilt,zoom; tenths of a degree), `MoveStatus` | not available |
 | Presets | (section `PtzPreset` returns an error) | section `PtzPreset`: 8 × `{Name, Enable, Position}`; caps `PresetMax 25` |
-| Move | `ptz.start/stop {code: Left…, arg2: velocidad}` (velocidad = speed) ✔ | ✔ |
-| Absolute | `ptz.moveAbsolutely {"position":[x,y,0],"speed":[1,1,1]}` with `x = 1 − décimas/1800` (décimas = tenths of a degree) ✔ | — |
+| Move | `ptz.start/stop {code: Left…, arg2: speed}` ✔ | ✔ |
+| Absolute | `ptz.moveAbsolutely {"position":[x,y,0],"speed":[1,1,1]}` with `x = 1 − tenths/1800` (tenths of a degree) ✔ | — |
 
 `getCurrentProtocolCaps` (A22E): `Pan/Tile/Preset/MoveAbsolutely true`, `Zoom/Focus/Iris false`,
 `PanSpeedMax 255`, `PresetMax 25`, `TourMax 8`.
@@ -151,7 +151,7 @@ Earlier notes (before having a PTZ):
 | Section | Fields | Notes |
 |---|---|---|
 | `RecordMode[0]` | `Mode` 0 = per schedule, 1 = always (manual), 2 = disabled | semantics per the Dahua API |
-| `Record[0]` | `TimeSection` 8 days × 6 slots `"MÁSCARA HH:MM:SS-HH:MM:SS"` (MÁSCARA = mask), `PreRecord` | mask: bit 0 continuous, bit 1 detection, bit 2 alarm; +16 sub stream. Factory/app default: `393222` = 0x60006 (detection only) |
+| `Record[0]` | `TimeSection` 8 days × 6 slots `"MASK HH:MM:SS-HH:MM:SS"`, `PreRecord` | mask: bit 0 continuous, bit 1 detection, bit 2 alarm; +16 sub stream. Factory/app default: `393222` = 0x60006 (detection only) |
 | `MotionDetect[0].EventHandler` | `RecordEnable`, `RecordLatch` (s after the motion), `SnapshotEnable` | |
 | `SmartEncode[0]` | `Enable` (H.265+) | conflicts in `ProductDefinition.SmartEncodeConflict` |
 | `AudioDetect[0]` | `Enable`, `AnomalyDetect` + `AnomalySensitive`, `MutationDetect` + `MutationThreold` (sic) | events `AudioAnomaly`/`AudioMutation` (Dahua names, unverified) |

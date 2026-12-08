@@ -1,11 +1,11 @@
-"""Servidor FTP mínimo (solo biblioteca estándar) para que las cámaras suban grabaciones y fotos a este PC.
+"""Minimal FTP server (standard library only) so the cameras can upload recordings and photos to this PC.
 
-* Solo modo pasivo (PASV/EPSV), que es el que usan las cámaras detrás de NAT/WiFi.
-* Un usuario y contraseña; opcionalmente, lista de IPs permitidas.
-* Todo queda confinado en la carpeta raíz: rutas con ".." o absolutas fuera de ella se rechazan.
-* Permite subir (STOR/APPE), crear carpetas, listar, renombrar y borrar dentro de la raíz.
+* Passive mode only (PASV/EPSV), which is what cameras behind NAT/WiFi use.
+* One user and password; optionally, a list of allowed IPs.
+* Everything is confined to the root folder: paths with ".." or absolute paths outside it are rejected.
+* Allows uploading (STOR/APPE), creating folders, listing, renaming and deleting inside the root.
 
-    imou ftpserver /ruta/copias --port 2121 --user camaras --password XXXX --allow 192.168.1.0/24
+    imou ftpserver /path/to/copies --port 2121 --user cameras --password XXXX --allow 192.168.1.0/24
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class FTPHandler(socketserver.StreamRequestHandler):
     def log(self, msg: str):
         self.server.log(f"{self.client_address[0]} {msg}")
 
-    # -- rutas confinadas en la raíz
+    # -- paths confined to the root
     def resolve(self, arg: str) -> Path:
         p = PurePosixPath(arg) if arg.startswith("/") else PurePosixPath(self.cwd) / arg
         parts = []
@@ -53,7 +53,7 @@ class FTPHandler(socketserver.StreamRequestHandler):
         rel = real.relative_to(self.server.root).as_posix()
         return "/" if rel == "." else "/" + rel
 
-    # -- datos (pasivo)
+    # -- data (passive)
     def open_passive(self):
         if self.pasv:
             self.pasv.close()
@@ -74,23 +74,23 @@ class FTPHandler(socketserver.StreamRequestHandler):
 
     def data_conn(self):
         if not self.pasv:
-            raise ConnectionError("sin PASV")
+            raise ConnectionError("no PASV")
         conn, addr = self.pasv.accept()
         self.pasv.close()
         self.pasv = None
         if addr[0] != self.client_address[0]:
             conn.close()
-            raise PermissionError("conexión de datos desde otra IP")
+            raise PermissionError("data connection from another IP")
         return conn
 
     def handle(self):
         ip = self.client_address[0]
         if not self.server.ip_ok(ip):
-            self.log("rechazada (IP no permitida)")
-            self.reply(421, "No permitido")
+            self.log("rejected (IP not allowed)")
+            self.reply(421, "Not allowed")
             return
         self.cwd, self.user, self.authed, self.pasv, self.rnfr = "/", None, False, None, None
-        self.reply(220, "imoulocal FTP listo")
+        self.reply(220, "imoulocal FTP ready")
         while True:
             try:
                 line = self.rfile.readline(4096)
@@ -105,10 +105,10 @@ class FTPHandler(socketserver.StreamRequestHandler):
                 if not self.dispatch(cmd, arg):
                     break
             except PermissionError:
-                self.reply(550, "Ruta no permitida")
+                self.reply(550, "Path not allowed")
             except FileNotFoundError:
-                self.reply(550, "No existe")
-            except Exception as e:  # noqa: BLE001 — responder y seguir
+                self.reply(550, "Does not exist")
+            except Exception as e:  # noqa: BLE001 — reply and keep going
                 self.reply(451, f"Error: {e}")
         if self.pasv:
             self.pasv.close()
@@ -117,27 +117,27 @@ class FTPHandler(socketserver.StreamRequestHandler):
         s = self.server
         if cmd == "USER":
             self.user, self.authed = arg, False
-            self.reply(331, "Contraseña, por favor")
+            self.reply(331, "Password, please")
         elif cmd == "PASS":
             if self.user == s.user and arg == s.password:
                 self.authed = True
                 self.log(f"login {self.user}")
-                self.reply(230, "Dentro")
+                self.reply(230, "Logged in")
             else:
-                self.log("contraseña incorrecta")
+                self.log("wrong password")
                 time.sleep(1)
-                self.reply(530, "Usuario o contraseña incorrectos")
+                self.reply(530, "Incorrect user or password")
         elif cmd == "QUIT":
-            self.reply(221, "Adiós")
+            self.reply(221, "Goodbye")
             return False
         elif cmd in ("SYST",):
             self.reply(215, "UNIX Type: L8")
         elif cmd == "FEAT":
-            self.wfile.write(b"211-Extensiones:\r\n EPSV\r\n PASV\r\n SIZE\r\n UTF8\r\n211 Fin\r\n")
+            self.wfile.write(b"211-Extensions:\r\n EPSV\r\n PASV\r\n SIZE\r\n UTF8\r\n211 End\r\n")
         elif cmd == "NOOP":
             self.reply(200, "OK")
         elif not self.authed:
-            self.reply(530, "Inicia sesión primero")
+            self.reply(530, "Log in first")
         elif cmd == "OPTS":
             self.reply(200, "OK")
         elif cmd in ("TYPE", "MODE", "STRU"):
@@ -156,7 +156,7 @@ class FTPHandler(socketserver.StreamRequestHandler):
         elif cmd in ("MKD", "XMKD"):
             p = self.resolve(arg)
             p.mkdir(parents=True, exist_ok=True)
-            self.reply(257, f'"{self.virtual(p)}" creado')
+            self.reply(257, f'"{self.virtual(p)}" created')
         elif cmd == "PASV":
             host, port = self.open_passive()
             h = host.replace(".", ",")
@@ -167,7 +167,7 @@ class FTPHandler(socketserver.StreamRequestHandler):
         elif cmd in ("STOR", "APPE"):
             p = self.resolve(arg)
             p.parent.mkdir(parents=True, exist_ok=True)
-            self.reply(150, "Enviando")
+            self.reply(150, "Sending")
             conn = self.data_conn()
             n = 0
             with conn, open(p, "ab" if cmd == "APPE" else "wb") as f:
@@ -177,11 +177,11 @@ class FTPHandler(socketserver.StreamRequestHandler):
                         break
                     f.write(chunk)
                     n += len(chunk)
-            self.log(f"subido {self.virtual(p)} ({n / 1e6:.2f} MB)")
-            self.reply(226, "Recibido")
+            self.log(f"uploaded {self.virtual(p)} ({n / 1e6:.2f} MB)")
+            self.reply(226, "Received")
         elif cmd in ("LIST", "NLST"):
             target = self.resolve(arg if arg and not arg.startswith("-") else ".")
-            self.reply(150, "Listado")
+            self.reply(150, "Listing")
             conn = self.data_conn()
             lines = []
             for e in sorted(target.iterdir()) if target.is_dir() else [target]:
@@ -198,26 +198,26 @@ class FTPHandler(socketserver.StreamRequestHandler):
             self.reply(213, str(self.resolve(arg).stat().st_size))
         elif cmd == "DELE":
             self.resolve(arg).unlink()
-            self.reply(250, "Borrado")
+            self.reply(250, "Deleted")
         elif cmd in ("RMD", "XRMD"):
             self.resolve(arg).rmdir()
-            self.reply(250, "Borrado")
+            self.reply(250, "Deleted")
         elif cmd == "RNFR":
             self.rnfr = self.resolve(arg)
             if not self.rnfr.exists():
                 raise FileNotFoundError
-            self.reply(350, "Listo")
+            self.reply(350, "Ready")
         elif cmd == "RNTO":
             if not self.rnfr:
-                self.reply(503, "Falta RNFR")
+                self.reply(503, "RNFR missing")
             else:
                 self.rnfr.rename(self.resolve(arg))
                 self.rnfr = None
-                self.reply(250, "Renombrado")
+                self.reply(250, "Renamed")
         elif cmd == "REST":
-            self.reply(502, "No soportado")
+            self.reply(502, "Not supported")
         else:
-            self.reply(502, "Orden no soportada")
+            self.reply(502, "Command not supported")
         return True
 
 
@@ -226,7 +226,7 @@ class FTPServer(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
     def __init__(self, root, user, password, bind="0.0.0.0", port=2121, allow=None, logfile=None, pasv_ports=None):
-        self.pasv_ports = pasv_ports  # (desde, hasta) para abrir en el firewall; None = cualquiera
+        self.pasv_ports = pasv_ports  # (from, to) to open in the firewall; None = any
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.user, self.password = user, password
@@ -250,7 +250,8 @@ class FTPServer(socketserver.ThreadingTCPServer):
 def serve(root, user, password, bind="0.0.0.0", port=2121, allow=None, pasv_ports=(50100, 50109)):
     srv = FTPServer(root, user, password, bind, port, allow, logfile=os.path.join(root, "ftp.log"),
                     pasv_ports=pasv_ports)
-    print(f"FTP en {bind}:{port}, carpeta {srv.root}" + (f", solo {', '.join(map(str, srv.allow))}" if srv.allow else ""))
+    print(f"FTP on {bind}:{port}, folder {srv.root}"
+          + (f", only {', '.join(map(str, srv.allow))}" if srv.allow else ""))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

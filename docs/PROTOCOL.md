@@ -64,7 +64,7 @@ Password rules (from `userManager.getCaps`): 8–32 characters, at least 2 types
 RSA key; ConfigTool encrypts with that key and the content can be decrypted.
 
 #### ConfigTool and /22 masks
-ConfigTool (Windows) reports "otro segmento de red" ("different network segment") and **sends nothing** if the network is not /24, even when the PC and
+ConfigTool (Windows) reports "different network segment" and **sends nothing** if the network is not /24, even when the PC and
 camera are on the same /22 subnet. Workaround if using ConfigTool: temporarily set the PC's interface
 to netmask 255.255.255.0. `imou init` does not have this problem (it goes over multicast and MAC).
 
