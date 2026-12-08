@@ -110,7 +110,7 @@ goal of the project**, just a convenient way to check that the documentation is 
 | Time | `imou --host IP time get` · `time sync` (applies the camera's daylight saving time) |
 | Check all cameras (time, SD, cloud, NTP…) | `imou health` (remembers the cameras it has seen and warns if one is missing; exit code 1 on problems, suitable for cron) |
 | Receive recordings over FTP on this PC (**does not work on the tested Imou models**: they refuse to save the FTP configuration) | `imou ftpserver copies/ --allow 192.168.1.0/24` + web → Settings → FTP upload |
-| Receive alert emails (with snapshot) on this PC (**the tested Imou models never actually send them**) | `imou smtpserver avisos/ --allow 192.168.1.0/24` + web → Settings → Email |
+| Receive alert emails (with snapshot) on this PC (**the tested Imou models never actually send them**) | `imou smtpserver mail/ --allow 192.168.1.0/24` + web → Settings → Email |
 | Frigate (NVR with local person detection) | `imou frigate -o frigate.yml` (not tested with a real Frigate) |
 | Run watch/health/download automatically | `imou schedule` (prepares systemd/cron; installs nothing) |
 | Timelapse | `imou timelapse fotos/ --every 300` |
