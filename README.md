@@ -114,7 +114,7 @@ goal of the project**, just a convenient way to check that the documentation is 
 | Live events (motion…) | `imou --host IP events` |
 | PTZ: pan, tilt, zoom, saved positions | `imou --host IP ptz info` · `ptz move left --seconds 1` · `ptz pos 177.1,0` (degrees) · `ptz presets` · `ptz goto 1` · "PTZ" page in the web UI (tested on IPC-A43 and IPC-A22E) |
 | Watch all cameras: snapshot + log on person detection | `imou watch alerts/` · `--codes SmartMotionHuman,VideoMotion` |
-| Remove the Imou logo and show the location | `imou --host IP osd --name "Terraza"` · `osd` (view) · `osd --logo on` · `osd --time off` |
+| Remove the Imou logo and show the location | `imou --host IP osd --name "Garden"` · `osd` (view) · `osd --logo on` · `osd --time off` |
 | Imou cloud status / disable it | `imou --host IP cloud status` · `cloud off` |
 | ONVIF | `imou --host IP onvif info` · `onvif profiles` |
 | Users, reboot | `imou --host IP users` · `reboot --yes` |
