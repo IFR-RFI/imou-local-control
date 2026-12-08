@@ -504,7 +504,8 @@ document.getElementById('rows').value=JSON.stringify(r)}}
                    f'<div style="display:grid;grid-template-columns:repeat(3,3.4rem);gap:.3rem">'
                    f'{b("upleft","↖")}{b("up","↑")}{b("upright","↗")}{b("left","←")}'
                    f'<span></span>{b("right","→")}{b("downleft","↙")}{b("down","↓")}{b("downright","↘")}</div>'
-                   f'<p>{b("zoomin","＋")} {b("zoomout","－")}</p>'
+                   f'<p><button name="dir" value="zoomin">Zoom +</button> '
+                   f'<button name="dir" value="zoomout">Zoom −</button></p>'
                    f'<p>Velocidad <input name="speed" type="number" step="0.1" min="0.1" max="1" value="0.5"> '
                    f'Duración (s) <input name="seconds" type="number" step="0.1" min="0.1" max="5" value="0.5"></p>'
                    f'</form>')

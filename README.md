@@ -28,6 +28,19 @@ Diferencias entre modelos que la herramienta ya tiene en cuenta:
 
 Todo se ha aprendido hablando directamente con la cámara; los detalles están en [`docs/`](docs/).
 
+## Capturas
+
+Interfaz web local (`imou web`). Capturas hechas en el **modo demo**, con cámaras simuladas a partir de respuestas
+reales grabadas y anonimizadas; pruébalo sin cámaras con `python3 tools/demo_web.py` → http://127.0.0.1:8090
+
+| Todas las cámaras | PTZ |
+|---|---|
+| ![Estado de todas las cámaras](docs/img/todas.png) | ![Control PTZ](docs/img/ptz.png) |
+| **Imagen y vídeo** | **Grabación** |
+| ![Imagen y vídeo](docs/img/imagen.png) | ![Grabación](docs/img/grabacion.png) |
+| **Zonas de detección** | **Luz y sirena al detectar** |
+| ![Zonas de detección](docs/img/zonas.png) | ![Luz y sirena](docs/img/luz.png) |
+
 ## Qué puede hacer
 
 | Tarea | Comando |
@@ -119,6 +132,7 @@ Consejos aprendidos:
 ## Herramientas de investigación (`tools/`)
 
 - `sniff_dhip.py` — graba el tráfico de descubrimiento/inicialización (p. ej. el de ConfigTool)
+- `demo_web.py` — la web con cámaras simuladas (`tools/demo/fixture.json`: llamadas reales grabadas y anonimizadas)
 - `fake_cam.py` — se hace pasar por una cámara sin inicializar para ver qué envía ConfigTool
   (**usa solo contraseñas de prueba**: las verás descifradas)
 
