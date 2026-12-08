@@ -9,19 +9,22 @@
 - [ ] Confirm the automatic switch to daylight saving time (last Sunday of March).
 
 ## To test
-- [ ] FTP upload: **the firmware rejects `setConfig NAS`** (even with its own values, `result:false` with no error).
-      Try `RecordStoragePoint` + another route (`netApp`/`storage` with another method?) or assume it can't be done.
-- [ ] Email: with `Email` + `MailEnable` enabled and real detections (VideoMotion and SmartMotionHuman), the camera
-      **never connected** to the local SMTP server; `netApp.sendTestMail` → false. It seems disabled in the Imou firmware.
+- [x] FTP upload and email: not usable on the tested Imou firmwares (`setConfig NAS` rejected; email never sent,
+      `netApp.sendTestMail` → false). See `docs/LEARNINGS.md`. Still untested on the PTZ models.
 - [ ] That AudioAnomaly/AudioMutation events and SD/network alerts (Dahua names) actually arrive.
 - [ ] Semantics of `RecordMode.Mode` and `AutoMaintain.AutoRebootDay` (per the Dahua API, unverified).
-- [ ] **PTZ** on a motorized camera: `imou ptz info` (via Dahua or ONVIF?), `move`, `presets`, `goto`, `save`.
-      Verify Dahua codes and whether `ptz.factory.instance` needs `{"channel":0}`.
+- [x] **PTZ** on IPC-A43 and IPC-A22E: `ptz info`, `move`, `presets`, `goto`, `pos` (A43 only). See `docs/LEARNINGS.md` §9c.
+- [ ] PTZ tours (`PtzTour`) and `ptz save` on a real camera.
 - [ ] Play the `.ts` files from `record`/`download` in VLC (structurally validated).
 - [ ] `watch` saving the snapshot on a real detection.
-- [ ] `snapshot --full` (needs PyAV/ffmpeg to decode H.265).
+- [x] `snapshot --full` with ffmpeg (used on the IPC-A22E, which has no HTTP snapshot).
 - [x] go2rtc 1.10 with the generated `go2rtc.yaml`: all three cameras show video.
-- [ ] Light and siren on detection on the camera with a spotlight (Settings → Light & siren).
+- [x] Light on person detection configured on the IPC-F42FE (`SmartMotionDetect` → `LightingLink`).
+- [ ] Confirm at night that the spotlight actually turns on when a person is detected.
+
+## Network / blocking guide
+- [ ] Reproduce under control the reboot loop without a reachable NTP server (how long until it starts, which models).
+- [ ] NTP redirect for IPv6 (the documented rule is IPv4 only).
 
 ## Ideas
 

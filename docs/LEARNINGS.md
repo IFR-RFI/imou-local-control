@@ -137,6 +137,9 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
   reset they are off. In `SmartMotionDetect` (people) `LightingLink` only has `Enable`.
 - The one that does have a spotlight and siren (IPC-F42FE) ships with `LightingScheme: AIMode` and exposes `CoaxialControlIO.control`
   (manual light/siren activation, untested). Those without a spotlight ship with `InfraredMode`: the mode is the clue.
+- `Lighting_V2` brightness is normalized by the camera: after a write, `PercentOfMaxBrightness` 0 for the
+  infrared and mixed light went up to 100 in all three schemes, and the camera refuses to set it back to 0.
+  Back up the section before experimenting with it.
 
 ## 9a. Per-model odds and ends
 
@@ -155,6 +158,10 @@ SSC327DE, 2.800.0000000.16.R) and the motorized IPC-A43 (2.800.0000000.19.R) and
 
 ## 9b. What they don't have
 
+- **Uptime**: there is no way to know how long a camera has been running (`magicBox.getUpTime` →
+  "InterfaceNotFound"; `getSystemInfoNew` does not include it), so reboots cannot be detected directly.
+- **IPv6** is disabled from the factory (`IPv6.Enable: false`); the section carries a placeholder global address
+  and DNS servers (`2001:250:…`, `2001:da8:…`) that are never used.
 - **Scheduled snapshots** to the SD: `snapManager.getCaps` → `SupportSnapSchedule: false` (even though the `Snap` section exists).
 - **Encrypted login**: the `DVRIP` section has no TLS port.
 - **FTP and email**: although the sections exist, the firmware **rejects `setConfig NAS`** (FTP) and, with
