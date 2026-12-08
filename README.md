@@ -1,14 +1,30 @@
-# imoulocal
+# imou-local-control (`imoulocal`)
 
 Control **100 % local** de cámaras Imou (y Dahua): sin nube, sin la app Imou Life, sin ConfigTool,
 sin internet.
 
-Probado con:
+Probado con cinco modelos (tres fijas y dos motorizadas):
 
-| Modelo | SoC | Firmware |
-|---|---|---|
-| Imou IPC-F42-D | Fullhan FH8852 | 2.800.0000000.18.R (2024-05-24) y 2.800.0000000.17.R (2024-01-10) |
-| Imou IPC-F42 | SigmaStar SSC327DE | 2.800.0000000.16.R (2023-11-17) |
+| Modelo | Tipo | SoC | Firmware |
+|---|---|---|---|
+| Imou IPC-F42-D | fija, WiFi + cable | Fullhan FH8852 | 2.800.0000000.18.R (2024-05-24) y .17.R (2024-01-10) |
+| Imou IPC-F42 | fija exterior | SigmaStar SSC327DE | 2.800.0000000.16.R (2023-11-17) |
+| Imou IPC-F42FE | fija exterior con **foco y sirena** | SigmaStar SSC327DE | 2.800.0000000.16.R (2023-11-17) |
+| Imou IPC-A43 | **motorizada (PTZ)** | — | 2.800.0000000.19.R (2023-12-22) |
+| Imou IPC-A22E | **motorizada (PTZ)**, firmware "Lechange" | — | 2.680.0000000.13.R (2023-01-10) |
+
+Diferencias entre modelos que la herramienta ya tiene en cuenta:
+
+| | F42-D / F42 | F42FE | A43 | A22E |
+|---|---|---|---|---|
+| Configuración, vídeo, grabación, eventos | ✔ | ✔ | ✔ | ✔ |
+| Foto por HTTP | ✔ | ✔ | ✔ | ✘ (se saca del vídeo) |
+| Quitar el logo | ✔ | ✔ | ✔ | ✘ (lo ignora) |
+| Luz al detectar persona | sin foco | ✔ (se configura; efecto real por comprobar) | — | — |
+| Girar / inclinar | — | — | ✔ | ✔ |
+| Posición exacta (`ptz pos`) | — | — | ✔ | ✘ (no informa de su posición) |
+| Aparece en la búsqueda automática | ✔ | ✔ | a veces (se recuerda por nº de serie) | ✔ |
+| Subida FTP / correo | ✘ | ✘ | sin probar | sin probar |
 
 Todo se ha aprendido hablando directamente con la cámara; los detalles están en [`docs/`](docs/).
 
