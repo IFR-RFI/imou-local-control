@@ -54,7 +54,7 @@ effect it has.
 
 ## Tested models
 
-Five models (three fixed and two motorized):
+Six models (three fixed and three motorized):
 
 | Model | Type | SoC | Firmware |
 |---|---|---|---|
@@ -63,8 +63,14 @@ Five models (three fixed and two motorized):
 | Imou IPC-F42FE | fixed, outdoor, with **spotlight and siren** | SigmaStar SSC327DE | 2.800.0000000.16.R (2023-11-17) |
 | Imou IPC-A43 | **motorized (PTZ)** | — | 2.800.0000000.19.R (2023-12-22) |
 | Imou IPC-A22E | **motorized (PTZ)**, "Lechange" firmware | — | 2.680.0000000.13.R (2023-01-10) |
+| Imou IPC-S6D-3M0WEB | **motorized pan/tilt bulb (Bulb Cam 2C)**, spotlight | — | 2.802.0000000.1.R (2026-07-20) |
 
-Differences between models that the tool already takes into account:
+Newer 2.802 firmware (IPC-S6D-3M0WEB) differs from the 2.800 generation: RTSP works without
+`proto=Onvif`, SD playback and files work over RTSP, the spotlight uses a `Lighting_V2` +
+`CoaxialControlIO` recipe, and physical privacy mode is cloud-only. See
+[docs/devices/IPC-S6D-3M0WEB.md](docs/devices/IPC-S6D-3M0WEB.md).
+
+Differences between the 2.800-generation models that the tool already takes into account:
 
 | | F42-D / F42 | F42FE | A43 | A22E |
 |---|---|---|---|---|
