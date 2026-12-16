@@ -172,12 +172,14 @@ Notes:
 - `ptz.listMethod`: `start`, `stop`, `getCurrentProtocolCaps`, `factory.instance`,
   `moveAbsolutely`, `moveContinuously`, `stopMove`, `listMethod`.
 - `ptz.getCurrentProtocolCaps`: `Name: DH-SD1`, `Pan: true`, `Tile: true`,
-  `MoveAbsolutely: true`, `PresetMax: 25`, `TourMax: 8`, `AutoPan: false`,
-  `AutoScan: false`, `Aux: false`, `Focus/Iris/Light: false`.
+  `Zoom: true`, `MoveAbsolutely: true`, `Preset: true`, `Tour: true`,
+  `PresetMax: 25`, `TourMax: 8`, `AutoPan: false`, `AutoScan: false`, `Aux: false`,
+  `Focus/Iris/Light: false`, `PtzMotionRange` horizontal 0–360 / vertical 0–90,
+  `UnSupportDirections`: `LEFTUP`, `RIGHTUP`, `LEFTDOWN`, `RIGHTDOWN`.
 - `ptz.getStatus` is `InterfaceNotFound`; `imou ptz presets` returned `[]` and
   `PtzPreset` as a config section is not readable. Movement was not exercised in this
   test; treat the protocol caps as advertised, not verified.
-- `magicBox.getProductDefinition` lists `PtzUnSupportDirections`:
+- `magicBox.getProductDefinition` also lists `PtzUnSupportDirections`:
   `LEFTUP`, `RIGHTUP`, `LEFTDOWN`, `RIGHTDOWN` (no diagonal moves).
 
 ## Detection and events
