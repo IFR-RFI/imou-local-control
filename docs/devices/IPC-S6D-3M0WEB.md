@@ -15,7 +15,25 @@ several ways. All items below were observed on the camera unless marked otherwis
 | WebVersion | `V2.4` |
 | SecurityBaseLineVersion | `V2.1` |
 | Form factor | pan/tilt indoor bulb camera, built-in spotlight and speaker/siren |
+| OS / platform | `magicBox.getOSInfo`: `Type: Linux`, `Platform: HummingBird` |
+| Internal product name | `IPC-GS6DP-3M0WEB-imou` (`Device` in the product definition) |
+| SoC | **not reported over DVRIP on this firmware** — see below |
 | RTC | `hasRTC: true`, `SyncTime.Strategy: None` |
+
+### SoC (not confirmed)
+
+`magicBox.getSystemInfoNew` returns only identity/RTC fields on this firmware (no chip field), `getOSInfo`
+reports only `Linux` / `HummingBird`, and ONVIF `GetDeviceInformation` gives `HardwareId: 1.50`.
+Circumstantial evidence points to **SigmaStar**:
+
+- The firmware product name is `IPC-GS6DP-3M0WEB-imou`, and Imou's SD-card firmware table groups
+  `IPC-S6DP-5M0WEB` / `IPC-S6DP-3M0WEB` under the `Consumer-Zi-Kant_SSV6355` package
+  (`SSV6355` is a SigmaStar Wi-Fi 6 companion).
+- The IPC-S6DP-5M0WEB teardown reports SigmaStar **SSC377** (Infinity6C) with an SSV6358 Wi-Fi part.
+
+So an SSC377-family SigmaStar is likely, especially for the Wi-Fi 6 version, but it is **not verified**
+for IPC-S6D-3M0WEB; confirming it needs a teardown or UART/root access (`/proc/cpuinfo`,
+`/sys/devices/soc0/soc_id`).
 
 ## Ports and what they answer
 
@@ -195,7 +213,7 @@ Notes:
 
 ## Open questions / not tested
 
-- SoC / hardware platform (not identified).
+- Exact SoC model (only circumstantial SigmaStar/SSC377 evidence; see above).
 - Actual PTZ movement, `moveAbsolutely`, rebuilt presets.
 - Event delivery (`VideoMotion`, `SmartMotionHuman`) with a real trigger.
 - Manual siren / speaker-file playback.
